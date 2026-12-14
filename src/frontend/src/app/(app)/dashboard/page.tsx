@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Building2, GitBranch, Monitor, Network, Users } from "lucide-react";
 import { serverApi } from "@/lib/api/server";
-import type { CompanyProfileDto, DeviceStatsDto, TenantOverviewDto } from "@/lib/api/types";
+import type { CompanyProfileDto, DeviceStatsDto, TenantOverviewDto, TenantSubscriptionDto } from "@/lib/api/types";
+import { Alert } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/page-header";
@@ -11,11 +12,15 @@ import { formatDate } from "@/lib/utils";
 export const metadata: Metadata = { title: "Dashboard" };
 
 export default async function DashboardPage() {
-  const [overview, profile, devices] = await Promise.all([
+  const [overview, profile, devices, subscription] = await Promise.all([
     serverApi<TenantOverviewDto>("tenant/overview"),
     serverApi<CompanyProfileDto>("company-profile"),
     serverApi<DeviceStatsDto>("devices/stats"),
+    serverApi<TenantSubscriptionDto>("tenant/subscription"),
   ]);
+  const lapsing =
+    subscription.state === "GracePeriod" ||
+    (subscription.state !== "Canceled" && subscription.daysRemaining !== null && subscription.daysRemaining <= 14);
 
   const stats = [
     { label: "Members", value: overview.memberCount, icon: Users, href: "/settings/workspace" },
@@ -27,6 +32,13 @@ export default async function DashboardPage() {
   return (
     <>
       <PageHeader title={`Welcome to ${overview.tenant.name}`} description="A snapshot of your workspace." />
+      {lapsing ? (
+        <Alert tone="error" title={subscription.state === "GracePeriod" ? "Your subscription has expired" : "Your subscription ends soon"} className="mb-4">
+          {subscription.state === "GracePeriod"
+            ? `Access continues for a short grace period. Contact your Solvix account manager to renew the ${subscription.planName} plan.`
+            : `Your ${subscription.planName} plan ends on ${formatDate(subscription.expiresAtUtc)}. Contact your Solvix account manager to renew it.`}
+        </Alert>
+      ) : null}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {stats.map((stat) => (
           <Link key={stat.label} href={stat.href} className="rounded-lg">

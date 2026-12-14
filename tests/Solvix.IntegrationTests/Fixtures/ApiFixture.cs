@@ -5,7 +5,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Solvix.Modules.Identity.Application.Auth;
-using Solvix.Modules.Tenancy.Application.Registration;
+using Solvix.Modules.Identity.Application.Platform;
+using Solvix.Modules.Tenancy.Application.Platform;
 
 /// <summary>Shared, sequentially-used API + database for the whole integration run.</summary>
 public sealed class ApiFixture : IAsyncLifetime
@@ -52,22 +53,60 @@ public sealed class ApiFixture : IAsyncLifetime
         return client;
     }
 
-    /// <summary>Registers a brand-new tenant with a unique slug and returns its owner session.</summary>
-    public async Task<TenantSession> RegisterTenantAsync(string? name = null, string password = "Passw0rd!Secure")
+    /// <summary>Signs in as the platform owner and returns an API client carrying that token.</summary>
+    public async Task<HttpClient> CreatePlatformClientAsync()
+    {
+        // Idempotent. Needed because MigrationTests rolls the schema back and forward, which wipes the owner row.
+        await PlatformAdminBootstrapper.EnsureAsync(Factory.Services);
+        using var anonymous = CreateClient();
+        var response = await anonymous.PostAsJsonAsync(
+            "/api/v1/platform/auth/login",
+            new LoginRequest(SolvixApiFactory.PlatformOwnerEmail, SolvixApiFactory.PlatformOwnerPassword, null),
+            Json);
+        var login = await HttpAssert.OkAsync<PlatformAuthResponse>(response);
+        return CreateClient(login.AccessToken);
+    }
+
+    /// <summary>
+    /// Onboards a brand-new company the way production does (the platform owner creates it) and
+    /// returns its owner's session after the owner replaced the temporary password with <paramref name="password"/>.
+    /// Defaults to an unlimited Enterprise plan so unrelated tests never hit a plan limit.
+    /// </summary>
+    public async Task<TenantSession> RegisterTenantAsync(
+        string? name = null,
+        string password = "Passw0rd!Secure",
+        string plan = "enterprise",
+        int? maxDevices = null,
+        int? maxUsers = null)
     {
         var n = Interlocked.Increment(ref _counter);
         var slug = $"t{n}-{Guid.NewGuid():N}"[..20];
         name ??= $"Tenant {n}";
         var email = $"owner-{slug}@example.test";
-        using var client = CreateClient();
-        var response = await client.PostAsJsonAsync(
-            "/api/v1/tenant/register",
-            new RegisterTenantRequest(name, slug, email, "Owner " + n, password),
-            Json);
-        var body = await response.Content.ReadAsStringAsync();
-        Assert.True(response.StatusCode == System.Net.HttpStatusCode.Created, $"Registration failed: {response.StatusCode} {body}");
-        var result = JsonSerializer.Deserialize<RegisterTenantResponse>(body, Json)!;
-        return new TenantSession(result.TenantId, result.Slug, result.Name, email, password, result.Auth);
+
+        using var platform = await CreatePlatformClientAsync();
+        var created = await HttpAssert.OkAsync<CreateCompanyResponse>(
+            await platform.PostAsJsonAsync(
+                "/api/v1/platform/tenants",
+                new CreateCompanyRequest(name, slug, email, "Owner " + n, plan, null, maxDevices, maxUsers, null),
+                Json),
+            System.Net.HttpStatusCode.Created);
+
+        // First sign-in with the temporary password, then the owner chooses their own.
+        var temporary = await LoginAsync(email, created.TemporaryPassword);
+        Assert.True(temporary.MustChangePassword);
+        using (var owner = CreateClient(temporary.AccessToken))
+        {
+            var change = await owner.PostAsJsonAsync(
+                "/api/v1/auth/change-password",
+                new ChangePasswordRequest(created.TemporaryPassword, password),
+                Json);
+            Assert.True(change.IsSuccessStatusCode, await change.Content.ReadAsStringAsync());
+        }
+
+        var auth = await LoginAsync(email, password);
+        Assert.False(auth.MustChangePassword);
+        return new TenantSession(created.Company.Id, created.Company.Slug, created.Company.Name, email, password, auth);
     }
 
     public async Task<AuthResponse> LoginAsync(string email, string password, string? tenantSlug = null)

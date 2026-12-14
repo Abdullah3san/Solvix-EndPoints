@@ -27,6 +27,12 @@ public sealed class AuthController(IAuthService authService, ICurrentUser curren
     public async Task<ActionResult<AuthResponse>> SwitchTenant([FromBody] SwitchTenantRequest request, CancellationToken cancellationToken) =>
         Ok(await authService.SwitchTenantAsync(currentUser.RequireUserId(), request.TenantSlug, cancellationToken));
 
+    /// <summary>Sets a new password (required after an operator reset) and returns a fresh token.</summary>
+    [HttpPost("change-password")]
+    [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<AuthResponse>> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken cancellationToken) =>
+        Ok(await authService.ChangePasswordAsync(currentUser.RequireUserId(), tenantContext.RequireTenantId(), request, cancellationToken));
+
     /// <summary>Returns the caller and the tenant resolved for this request.</summary>
     [HttpGet("me")]
     [ProducesResponseType<CurrentUserDto>(StatusCodes.Status200OK)]

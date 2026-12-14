@@ -230,3 +230,71 @@ public sealed class TenantInactiveException : DomainException
 
     public override string Code => "tenant_inactive";
 }
+
+/// <summary>The tenant's subscription has lapsed (expired or cancelled).</summary>
+public sealed class SubscriptionInactiveException : ForbiddenException
+{
+    public SubscriptionInactiveException()
+        : base("The subscription of this workspace is not active. Contact your account manager to renew it.")
+    {
+    }
+
+    public SubscriptionInactiveException(string message)
+        : base(message)
+    {
+    }
+
+    public SubscriptionInactiveException(string message, Exception? innerException)
+        : base(message, innerException)
+    {
+    }
+
+    public override string Code => "subscription_inactive";
+}
+
+/// <summary>An action would exceed a limit of the tenant's plan (devices, users).</summary>
+public sealed class PlanLimitExceededException : ForbiddenException
+{
+    public PlanLimitExceededException(string resource, int limit)
+        : base($"Your plan allows at most {limit} {resource}. Contact your account manager to raise the limit.")
+    {
+    }
+
+    public PlanLimitExceededException()
+        : base("The plan limit has been reached.")
+    {
+    }
+
+    public PlanLimitExceededException(string message)
+        : base(message)
+    {
+    }
+
+    public PlanLimitExceededException(string message, Exception? innerException)
+        : base(message, innerException)
+    {
+    }
+
+    public override string Code => "plan_limit_exceeded";
+}
+
+/// <summary>The user must change a temporary password before using the API.</summary>
+public sealed class PasswordChangeRequiredException : ForbiddenException
+{
+    public PasswordChangeRequiredException()
+        : base("You must change your temporary password before continuing.")
+    {
+    }
+
+    public PasswordChangeRequiredException(string message)
+        : base(message)
+    {
+    }
+
+    public PasswordChangeRequiredException(string message, Exception? innerException)
+        : base(message, innerException)
+    {
+    }
+
+    public override string Code => "password_change_required";
+}

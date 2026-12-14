@@ -10,6 +10,12 @@ public static class SolvixClaimTypes
     public const string TenantSlug = "tslug";
     public const string Role = "role";
 
+    /// <summary>Present (value "true") only on platform-owner tokens, which carry no tenant.</summary>
+    public const string PlatformAdmin = "padm";
+
+    /// <summary>Present (value "true") while the user must choose a new password before doing anything else.</summary>
+    public const string PasswordChangeRequired = "pwd_change";
+
     /// <summary>Id of the authenticated device (device certificates only).</summary>
     public const string DeviceId = "device_id";
 

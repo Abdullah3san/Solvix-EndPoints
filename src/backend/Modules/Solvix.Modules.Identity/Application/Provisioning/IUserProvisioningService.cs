@@ -13,5 +13,11 @@ public interface IUserProvisioningService
 
     Task<User> CreateUserAsync(string email, string displayName, string password, CancellationToken cancellationToken);
 
+    /// <summary>Creates a user whose password was chosen by an operator: it must be replaced at first sign-in.</summary>
+    Task<User> CreateUserWithTemporaryPasswordAsync(string email, string displayName, string temporaryPassword, CancellationToken cancellationToken);
+
+    /// <summary>Replaces a user's password with an operator-chosen temporary one.</summary>
+    Task<User> ResetToTemporaryPasswordAsync(Guid userId, string temporaryPassword, CancellationToken cancellationToken);
+
     Task<TenantMembership> AddMembershipAsync(Guid tenantId, Guid userId, TenantRole role, CancellationToken cancellationToken);
 }

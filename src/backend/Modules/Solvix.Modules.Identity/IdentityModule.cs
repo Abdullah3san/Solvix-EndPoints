@@ -7,6 +7,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Solvix.Modules.Identity.Application.Auth;
 using Solvix.Modules.Identity.Application.Members;
+using Solvix.Modules.Identity.Application.Platform;
 using Solvix.Modules.Identity.Application.Provisioning;
 using Solvix.Modules.Identity.Configuration;
 using Solvix.Modules.Identity.Domain;
@@ -26,6 +27,9 @@ public sealed class IdentityModule : IModule
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
+        services.AddOptions<PlatformOptions>().Bind(configuration.GetSection(PlatformOptions.SectionName));
+        services.AddScoped<IPlatformAuthService, PlatformAuthService>();
+        services.AddScoped<IPlatformAdminLookup, PlatformAdminLookup>();
         services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
         services.AddScoped<ITokenService, JwtTokenService>();
         services.AddScoped<IAuthService, AuthService>();

@@ -22,12 +22,28 @@ public sealed partial class TenantResolutionMiddleware(RequestDelegate next, ILo
         HttpContext context,
         ITenantContextMutator mutator,
         ITenantDirectory directory,
-        IMembershipLookup memberships)
+        IMembershipLookup memberships,
+        IPlatformAdminLookup platformAdmins)
     {
         ArgumentNullException.ThrowIfNull(context);
         var principal = context.User;
         if (principal.Identity?.IsAuthenticated != true)
         {
+            await next(context);
+            return;
+        }
+
+        // The platform owner has no tenant: the token is accepted only for the platform API (policy
+        // PlatformAdmin) and every tenant policy rejects it. The account is re-checked on every
+        // request so revoking the flag takes effect immediately.
+        if (principal.HasClaim(SolvixClaimTypes.PlatformAdmin, "true"))
+        {
+            if (!Guid.TryParse(principal.FindFirst(SolvixClaimTypes.Subject)?.Value, out var adminId)
+                || !await platformAdmins.IsActiveAsync(adminId, context.RequestAborted))
+            {
+                throw new ForbiddenException("The platform owner account is not active.");
+            }
+
             await next(context);
             return;
         }
@@ -55,13 +71,22 @@ public sealed partial class TenantResolutionMiddleware(RequestDelegate next, ILo
             ?? throw new ForbiddenException("The tenant no longer exists.");
         if (!tenant.IsActive)
         {
-            throw new TenantInactiveException(tenant.Status.ToString());
+            // Not suspended, so the subscription is what lapsed: say so, the remedy is different.
+            throw tenant.Status == TenantStatus.Active
+                ? new SubscriptionInactiveException()
+                : new TenantInactiveException(tenant.Status.ToString());
         }
 
         var membership = await memberships.FindAsync(tenantId, userId, context.RequestAborted);
         if (membership is not { IsActive: true })
         {
             throw new ForbiddenException("Your membership in this workspace is no longer active.");
+        }
+
+        // A temporary (operator-issued) password must be replaced before anything else is allowed.
+        if (principal.HasClaim(SolvixClaimTypes.PasswordChangeRequired, "true") && !IsAllowedWhilePasswordChangeIsPending(context.Request.Path))
+        {
+            throw new PasswordChangeRequiredException();
         }
 
         using (LogContext.PushProperty("TenantId", tenantId))
@@ -71,6 +96,11 @@ public sealed partial class TenantResolutionMiddleware(RequestDelegate next, ILo
             await next(context);
         }
     }
+
+    private static bool IsAllowedWhilePasswordChangeIsPending(PathString path) =>
+        path.Value is { } value
+        && (value.EndsWith("/auth/change-password", StringComparison.OrdinalIgnoreCase)
+            || value.EndsWith("/auth/me", StringComparison.OrdinalIgnoreCase));
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Rejected request: X-Tenant-Id header '{Header}' does not match token tenant {TenantId}")]
     private static partial void LogTenantHeaderMismatch(ILogger logger, string header, Guid tenantId);

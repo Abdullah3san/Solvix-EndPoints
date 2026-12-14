@@ -19,3 +19,12 @@ public sealed class SwitchTenantRequestValidator : AbstractValidator<SwitchTenan
         RuleFor(x => x.TenantSlug).NotEmpty().MaximumLength(63);
     }
 }
+
+public sealed class ChangePasswordRequestValidator : AbstractValidator<ChangePasswordRequest>
+{
+    public ChangePasswordRequestValidator()
+    {
+        RuleFor(x => x.CurrentPassword).NotEmpty().MaximumLength(PasswordPolicy.MaxLength);
+        RuleFor(x => x.NewPassword).Password();
+    }
+}
