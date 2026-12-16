@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Solvix.Modules.Devices.Api;
+using Solvix.Modules.Devices.Application;
 using Solvix.Modules.Devices.Application.Agent;
 using Solvix.Modules.Devices.Application.Devices;
 using Solvix.Modules.Devices.Application.Enrollment;
@@ -18,6 +19,7 @@ using Solvix.Modules.Devices.Application.Groups;
 using Solvix.Modules.Devices.Configuration;
 using Solvix.Modules.Devices.Security;
 using Solvix.SharedKernel.Modules;
+using Solvix.SharedKernel.Tenancy;
 
 /// <summary>Windows endpoint management: enrollment, device identity, inventory, groups and agent tracking.</summary>
 public sealed class DevicesModule : IModule
@@ -40,6 +42,7 @@ public sealed class DevicesModule : IModule
 
         services.AddScoped<IEnrollmentTokenService, EnrollmentTokenService>();
         services.AddScoped<IAgentEnrollmentService, AgentEnrollmentService>();
+        services.AddScoped<IDeviceUsageReader, DeviceUsageReader>();
         services.AddScoped<IAgentPackageService, AgentPackageService>();
         services.AddScoped<IAgentService, AgentService>();
         services.AddScoped<IDeviceService, DeviceService>();

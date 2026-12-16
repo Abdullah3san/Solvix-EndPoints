@@ -38,6 +38,12 @@ public sealed class User : Entity
 
     public DateTimeOffset? LastLoginAtUtc { get; private set; }
 
+    /// <summary>The platform owner (operator of the installation). Independent of any tenant membership.</summary>
+    public bool IsPlatformAdmin { get; private set; }
+
+    /// <summary>The password was set by an operator; the user must replace it at the next sign-in.</summary>
+    public bool MustChangePassword { get; private set; }
+
     public static User Create(string email, string displayName, string passwordHash)
     {
         var cleanEmail = Guard.NotNullOrWhiteSpace(email, "email", EmailMaxLength);
@@ -55,6 +61,22 @@ public sealed class User : Entity
 
     public void SetPasswordHash(string passwordHash) =>
         PasswordHash = Guard.NotNullOrWhiteSpace(passwordHash, "passwordHash");
+
+    /// <summary>Sets a password chosen by someone else (operator reset); forces the user to replace it.</summary>
+    public void SetTemporaryPasswordHash(string passwordHash)
+    {
+        SetPasswordHash(passwordHash);
+        MustChangePassword = true;
+    }
+
+    /// <summary>The user chose their own password.</summary>
+    public void ChangePasswordHash(string passwordHash)
+    {
+        SetPasswordHash(passwordHash);
+        MustChangePassword = false;
+    }
+
+    public void GrantPlatformAdmin() => IsPlatformAdmin = true;
 
     public void Deactivate() => IsActive = false;
 

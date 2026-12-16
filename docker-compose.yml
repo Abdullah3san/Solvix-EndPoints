@@ -70,6 +70,9 @@ services:
       Solvix__Jwt__Issuer: ${SOLVIX_JWT_ISSUER:-solvix-endpoints}
       Solvix__Jwt__Audience: ${SOLVIX_JWT_AUDIENCE:-solvix-endpoints-web}
       Solvix__Jwt__AccessTokenMinutes: ${SOLVIX_JWT_ACCESS_TOKEN_MINUTES:-60}
+      Solvix__Platform__OwnerEmail: ${SOLVIX_OWNER_EMAIL:-}
+      Solvix__Platform__OwnerPassword: ${SOLVIX_OWNER_PASSWORD:-}
+      Solvix__Platform__OwnerDisplayName: ${SOLVIX_OWNER_DISPLAY_NAME:-Platform owner}
       Solvix__Cors__AllowedOrigins__0: ${SOLVIX_CORS_ALLOWED_ORIGINS:-http://localhost:3000}
       Solvix__Logging__Format: json
       # Endpoints: HTTP for the web app/BFF, dedicated mutual-TLS HTTPS endpoint for agents.

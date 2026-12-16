@@ -18,6 +18,7 @@ public interface ITenantDirectoryCache
 /// </summary>
 internal sealed class CachedTenantDirectory(ISolvixDbContext db, IDistributedCache cache) : ITenantDirectory, ITenantDirectoryCache
 {
+    // Short: an expiry is evaluated against the clock, so only changes (suspension, plan edits) need the TTL or an explicit invalidation.
     private static readonly TimeSpan Ttl = TimeSpan.FromMinutes(5);
 
     public async Task<TenantDescriptor?> FindByIdAsync(Guid tenantId, CancellationToken cancellationToken)
@@ -35,7 +36,7 @@ internal sealed class CachedTenantDirectory(ISolvixDbContext db, IDistributedCac
             return null;
         }
 
-        var descriptor = tenant.ToDescriptor();
+        var descriptor = await DescribeAsync(tenant, cancellationToken);
         await StoreAsync(descriptor, cancellationToken);
         return descriptor;
     }
@@ -56,7 +57,7 @@ internal sealed class CachedTenantDirectory(ISolvixDbContext db, IDistributedCac
             return null;
         }
 
-        var descriptor = tenant.ToDescriptor();
+        var descriptor = await DescribeAsync(tenant, cancellationToken);
         await StoreAsync(descriptor, cancellationToken);
         return descriptor;
     }
@@ -65,6 +66,14 @@ internal sealed class CachedTenantDirectory(ISolvixDbContext db, IDistributedCac
     {
         await cache.RemoveAsync(IdKey(tenantId), cancellationToken);
         await cache.RemoveAsync(SlugKey(slug), cancellationToken);
+    }
+
+    private async Task<TenantDescriptor> DescribeAsync(Tenant tenant, CancellationToken cancellationToken)
+    {
+        // A tenant without a subscription row (should not exist once provisioned) is not limited.
+        var subscription = await db.Set<TenantSubscription>().AsNoTracking()
+            .FirstOrDefaultAsync(s => s.TenantId == tenant.Id, cancellationToken);
+        return tenant.ToDescriptor(subscription);
     }
 
     private async Task StoreAsync(TenantDescriptor descriptor, CancellationToken cancellationToken)

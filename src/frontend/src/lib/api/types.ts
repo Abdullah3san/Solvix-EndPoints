@@ -22,18 +22,27 @@ export interface AuthResponse {
   user: UserDto;
   tenant: AuthTenantDto;
   availableTenants: AuthTenantDto[];
+  /** True after an operator issued a temporary password: the user must choose their own first. */
+  mustChangePassword?: boolean;
 }
 
 export interface CurrentUserDto {
   user: UserDto;
   tenant: AuthTenantDto;
+  mustChangePassword?: boolean;
 }
 
-export interface RegisterTenantResponse {
-  tenantId: string;
-  slug: string;
-  name: string;
-  auth: AuthResponse;
+export type SubscriptionState = "Trial" | "Active" | "GracePeriod" | "Expired" | "Canceled";
+
+/** What a company sees of its own subscription. */
+export interface TenantSubscriptionDto {
+  planCode: string;
+  planName: string;
+  state: SubscriptionState;
+  expiresAtUtc: string | null;
+  daysRemaining: number | null;
+  maxDevices: number | null;
+  maxUsers: number | null;
 }
 
 export interface TenantDto {

@@ -407,9 +407,9 @@ src/frontend/vitest.setup.ts
 * **No refresh tokens or sign-out revocation**: access tokens live 60 min (configurable);
   logout only clears the cookie. Membership revocation and tenant suspension are
   enforced per request, but a stolen token stays valid until expiry.
-* **No platform-admin surface**: tenant suspension/reactivation exists in the domain
-  (`Tenant.Suspend/Reactivate`, enforced by the middleware) but there is no endpoint
-  or role to drive it yet.
+* **Platform-admin surface** (resolved later): suspension/reactivation, subscriptions and
+  company creation are driven from the owner console; see `docs/OWNER-CONSOLE.md`.
+  Public self-registration (`POST /tenant/register`) was removed in favour of invite-only.
 * **Notifications are client-side only**: the notification centre is fed by UI
   actions and stored per browser tab; there is no server-side feed or persistence.
 * **Password reset, e-mail verification, invitations by e-mail** are not implemented;

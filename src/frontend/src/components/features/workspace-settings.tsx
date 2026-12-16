@@ -4,7 +4,8 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2, UserCog } from "lucide-react";
 import { api } from "@/lib/api/client";
-import type { MemberDto, PagedResult, TenantDto, TenantRole } from "@/lib/api/types";
+import type { MemberDto, PagedResult, TenantDto, TenantRole, TenantSubscriptionDto } from "@/lib/api/types";
+import { SubscriptionCard } from "@/components/features/subscription-card";
 import { fieldErrorsFrom, messageFrom } from "@/lib/forms";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -21,7 +22,7 @@ import { formatDate } from "@/lib/utils";
 
 const roleTone: Record<TenantRole, "brand" | "neutral" | "success"> = { Owner: "brand", Admin: "success", Member: "neutral" };
 
-export function WorkspaceSettings({ tenant: initialTenant, members: initialMembers }: { tenant: TenantDto; members: PagedResult<MemberDto> }) {
+export function WorkspaceSettings({ tenant: initialTenant, members: initialMembers, subscription }: { tenant: TenantDto; members: PagedResult<MemberDto>; subscription: TenantSubscriptionDto }) {
   const router = useRouter();
   const { toast } = useToast();
   const { notify } = useNotifications();
@@ -110,6 +111,8 @@ export function WorkspaceSettings({ tenant: initialTenant, members: initialMembe
           </CardFooter>
         </Card>
       </form>
+
+      <SubscriptionCard subscription={subscription} activeMembers={members.items.filter((m) => m.isActive).length} />
 
       <Card>
         <CardHeader className="flex-row items-start justify-between">

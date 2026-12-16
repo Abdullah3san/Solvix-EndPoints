@@ -21,6 +21,7 @@ using Solvix.Infrastructure.Persistence;
 using Solvix.Infrastructure.Tenancy;
 using Solvix.Modules.Devices.Configuration;
 using Solvix.Modules.Devices.Security;
+using Solvix.Modules.Identity.Application.Platform;
 using Solvix.Modules.Identity.Configuration;
 using Solvix.SharedKernel.Identity;
 using Solvix.SharedKernel.Tenancy;
@@ -172,6 +173,7 @@ try
         .AddPolicy(Policies.TenantMember, p => p.RequireAuthenticatedUser().RequireClaim(SolvixClaimTypes.TenantId))
         .AddPolicy(Policies.TenantAdmin, p => p.RequireAuthenticatedUser().RequireClaim(SolvixClaimTypes.TenantId).RequireRole(nameof(TenantRole.Owner), nameof(TenantRole.Admin)))
         .AddPolicy(Policies.TenantOwner, p => p.RequireAuthenticatedUser().RequireClaim(SolvixClaimTypes.TenantId).RequireRole(nameof(TenantRole.Owner)))
+        .AddPolicy(Policies.PlatformAdmin, p => p.RequireAuthenticatedUser().RequireClaim(SolvixClaimTypes.PlatformAdmin, "true"))
         .AddPolicy(Policies.Device, p => p
             .AddAuthenticationSchemes(DeviceAuthenticationDefaults.Scheme)
             .RequireAuthenticatedUser()
@@ -222,6 +224,9 @@ try
     {
         await MigrateAsync(app);
     }
+
+    // The platform owner (operator dashboard login) comes from configuration, never from sign-up.
+    await PlatformAdminBootstrapper.EnsureAsync(app.Services);
 
     // -------------------------------------------------------------- pipeline
     app.UseExceptionHandler();

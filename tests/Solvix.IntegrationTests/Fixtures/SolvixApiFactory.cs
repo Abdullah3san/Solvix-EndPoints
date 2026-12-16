@@ -23,6 +23,11 @@ public class SolvixApiFactory : WebApplicationFactory<Program>
 
     public static readonly string AgentPackageDirectory = CreateAgentPackageDirectory();
 
+    /// <summary>The platform owner (operator dashboard login) is created from configuration, exactly as in production.</summary>
+    public const string PlatformOwnerEmail = "owner@platform.test";
+
+    public const string PlatformOwnerPassword = "PlatformOwner!2026";
+
     public const string JwtSigningKey = "integration-tests-signing-key-integration-tests-signing-key";
 
     public SolvixApiFactory(PostgresTestDatabase database, string redisConnection, string redisInstance, IReadOnlyDictionary<string, string>? extraSettings = null)
@@ -36,6 +41,9 @@ public class SolvixApiFactory : WebApplicationFactory<Program>
             ["Solvix__Redis__InstanceName"] = redisInstance,
             ["Solvix__Database__MigrateOnStartup"] = "true",
             ["Solvix__Jwt__SigningKey"] = JwtSigningKey,
+            ["Solvix__Platform__OwnerEmail"] = PlatformOwnerEmail,
+            ["Solvix__Platform__OwnerPassword"] = PlatformOwnerPassword,
+            ["Solvix__Platform__OwnerDisplayName"] = "Platform Owner",
             ["Solvix__Jwt__AccessTokenMinutes"] = "30",
             ["Solvix__Logging__Format"] = "text",
             ["Solvix__Cors__AllowedOrigins__0"] = "http://localhost:3000",

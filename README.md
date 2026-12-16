@@ -34,7 +34,11 @@ docker compose up --build
 | Agents    | https://localhost:8443 (mutual TLS; development certificate generated on first start) |
 
 `migrator` applies EF Core migrations as the schema-owner role and exits; `api`
-only starts once it succeeded. Register a workspace at http://localhost:3000/register.
+only starts once it succeeded. Access is invite-only: there is no public sign-up. Sign in as the platform owner
+(`SOLVIX_OWNER_EMAIL` / `SOLVIX_OWNER_PASSWORD` in `.env`) at http://localhost:3000/platform/login, create a company
+(plan, expiry, device/user limits) and hand its owner the one-time temporary password; they must choose their own at
+first sign-in. From the console you can also change a subscription, suspend/reactivate a company, reset a member's
+password and read the audit log. See `docs/OWNER-CONSOLE.md`.
 
 To enroll a Windows device: under *Endpoints → Enrollment* create a token (optionally pre-assigning a group,
 branch and department, e.g. one token per store) and click **Download agent package**. Extract the zip on the
