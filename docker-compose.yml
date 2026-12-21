@@ -96,7 +96,8 @@ services:
     volumes:
       - solvix-pki:/var/lib/solvix
     ports:
-      - "${API_HTTP_PORT:-8080}:8080"
+      # Only this machine (the web app reaches the API over the Docker network); 8443 below is for agents.
+      - "127.0.0.1:${API_HTTP_PORT:-8080}:8080"
       - "${API_AGENT_PORT:-8443}:8443"
     depends_on:
       migrator:
@@ -113,7 +114,8 @@ services:
       SOLVIX_API_INTERNAL_URL: ${SOLVIX_API_INTERNAL_URL:-http://api:8080}
       SOLVIX_COOKIE_SECURE: "false"
     ports:
-      - "${WEB_PORT:-3000}:3000"
+      # Only this machine: open it through an HTTPS front door or an SSH tunnel, never straight from the internet.
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
     depends_on:
       api:
         condition: service_healthy
