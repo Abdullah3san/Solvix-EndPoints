@@ -61,6 +61,11 @@ for key in POSTGRES_PASSWORD SOLVIX_DB_MIGRATOR_PASSWORD SOLVIX_DB_APP_PASSWORD 
   [[ -n "$(get_var "$key")" ]] || set_var "$key" "$(openssl rand -hex 32)"
 done
 
+# The platform owner: the only account that can create companies. The password is only
+# used on the first start; afterwards it is changed in the console itself.
+[[ -n "$(get_var SOLVIX_OWNER_EMAIL)" ]] || set_var SOLVIX_OWNER_EMAIL "owner@solvix.local"
+[[ -n "$(get_var SOLVIX_OWNER_PASSWORD)" ]] || set_var SOLVIX_OWNER_PASSWORD "$(openssl rand -hex 12)a1"
+
 # Mobile device management encryption key: base64 of 32 bytes, generated once.
 [[ -n "$(get_var SOLVIX_MDM_SECRET_KEY)" ]] || set_var SOLVIX_MDM_SECRET_KEY "$(openssl rand -base64 32)"
 
@@ -102,7 +107,9 @@ fi
 cat <<EOF
 
 Test-mode setup complete.
-  Web:               http://$IP:$HTTP_PORT/register
+  Owner console:     http://$IP:$HTTP_PORT/platform  (create companies here)
+                     sign in as $(get_var SOLVIX_OWNER_EMAIL); first password: SOLVIX_OWNER_PASSWORD in $ENV_FILE
+  Companies:         http://$IP:$HTTP_PORT/login
   Agent endpoint:    https://$IP:$AGENT_PORT/  (pin $PIN)
 
 Start (or update) the stack:

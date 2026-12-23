@@ -22,17 +22,3 @@ internal sealed class EntitlementService(ISolvixDbContext db, IOptions<BillingOp
         return EntitlementEvaluator.Evaluate(subscription, clock.UtcNow, TimeSpan.FromDays(options.Value.GracePeriodDays));
     }
 }
-
-/// <summary>Creates the trial subscription inside the registration transaction (platform scope, explicit tenant id).</summary>
-internal sealed class SubscriptionProvisioner(ISolvixDbContext db, IOptions<BillingOptions> options, IClock clock) : ISubscriptionProvisioner
-{
-    public async Task StartTrialAsync(Guid tenantId, CancellationToken cancellationToken)
-    {
-        var settings = options.Value;
-        var plan = await db.Set<Plan>().FirstOrDefaultAsync(p => p.Code == settings.TrialPlanCode && p.IsActive, cancellationToken)
-            ?? throw new InvalidOperationException($"Trial plan '{settings.TrialPlanCode}' does not exist. Check Solvix:Billing:TrialPlanCode and the seeded plans.");
-        var now = clock.UtcNow;
-        db.Set<Subscription>().Add(Subscription.StartTrial(tenantId, plan, now, settings.TrialDays));
-        db.Set<SubscriptionEvent>().Add(SubscriptionEvent.Create(tenantId, SubscriptionEventType.TrialStarted, ActorKind.System, null, $"{plan.Code} trial, {settings.TrialDays} days", now));
-    }
-}

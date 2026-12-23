@@ -1,7 +1,7 @@
 "use client";
 
 import { CSRF_HEADER, readCsrfCookie } from "@/lib/auth/csrf";
-import { ApiError, problemFromResponse } from "./errors";
+import { ApiError, problemFromResponse, restrictedPage } from "./errors";
 
 /**
  * Browser API client. All calls go through the Next.js BFF at /api/proxy,
@@ -11,19 +11,24 @@ import { ApiError, problemFromResponse } from "./errors";
  */
 export const PROXY_PREFIX = "/api/proxy/v1";
 
+export type Query = Record<string, string | number | boolean | null | undefined>;
+
 interface ClientOptions extends Omit<RequestInit, "body"> {
   body?: unknown;
-  query?: Record<string, string | number | boolean | null | undefined>;
+  query?: Query;
 }
 
 /** URL of an endpoint behind the BFF proxy (for plain links such as file downloads). */
-export function proxyUrl(path: string, query?: ClientOptions["query"]): string {
+export function proxyUrl(path: string, query?: Query): string {
   return buildUrl(path, query);
 }
 
-function buildUrl(path: string, query?: ClientOptions["query"]): string {
-  const clean = path.replace(/^\/+/, "");
-  const url = `${PROXY_PREFIX}/${clean}`;
+function buildUrl(path: string, query?: Query): string {
+  return withQuery(`${PROXY_PREFIX}/${path.replace(/^\/+/, "")}`, query);
+}
+
+/** Adds the query parameters that have a value. */
+export function withQuery(url: string, query?: Query): string {
   if (!query) return url;
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
@@ -76,7 +81,11 @@ export async function apiFetch<T>(path: string, options: ClientOptions = {}): Pr
   }
 
   if (!response.ok) {
-    throw new ApiError(response.status, await problemFromResponse(response));
+    const error = new ApiError(response.status, await problemFromResponse(response));
+    const page = restrictedPage(error);
+    // The account was limited while this page was open: go where it can be sorted out.
+    if (page && typeof window !== "undefined" && window.location.pathname !== page) window.location.assign(page);
+    throw error;
   }
 
   if (response.status === 204 || response.status === 202) {
@@ -87,7 +96,7 @@ export async function apiFetch<T>(path: string, options: ClientOptions = {}): Pr
 }
 
 export const api = {
-  get: <T>(path: string, query?: ClientOptions["query"]) => apiFetch<T>(path, { method: "GET", query }),
+  get: <T>(path: string, query?: Query) => apiFetch<T>(path, { method: "GET", query }),
   post: <T>(path: string, body?: unknown) => apiFetch<T>(path, { method: "POST", body }),
   put: <T>(path: string, body?: unknown) => apiFetch<T>(path, { method: "PUT", body }),
   patch: <T>(path: string, body?: unknown) => apiFetch<T>(path, { method: "PATCH", body }),

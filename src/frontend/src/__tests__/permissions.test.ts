@@ -27,9 +27,12 @@ describe("permission helpers", () => {
   });
 
   it("treats every permission as unusable while MFA enrolment is required", () => {
-    expect(hasPermission({ permissions: ["users.view"], mfaEnrollmentRequired: false }, "users.view")).toBe(true);
-    expect(hasPermission({ permissions: ["users.view"], mfaEnrollmentRequired: true }, "users.view")).toBe(false);
-    expect(hasPermission({ permissions: [], mfaEnrollmentRequired: true }, undefined)).toBe(true);
+    expect(hasPermission({ permissions: ["users.view"], mfaEnrollmentRequired: false, subscriptionInactive: false }, "users.view")).toBe(true);
+    expect(hasPermission({ permissions: ["users.view"], mfaEnrollmentRequired: true, subscriptionInactive: false }, "users.view")).toBe(false);
+    expect(hasPermission({ permissions: [], mfaEnrollmentRequired: true, subscriptionInactive: false }, undefined)).toBe(true);
+    // Once the subscription has ended, billing is all that is left.
+    expect(hasPermission({ permissions: ["users.view", "billing.manage"], mfaEnrollmentRequired: false, subscriptionInactive: true }, "users.view")).toBe(false);
+    expect(hasPermission({ permissions: ["users.view", "billing.manage"], mfaEnrollmentRequired: false, subscriptionInactive: true }, "billing.manage")).toBe(true);
   });
 });
 

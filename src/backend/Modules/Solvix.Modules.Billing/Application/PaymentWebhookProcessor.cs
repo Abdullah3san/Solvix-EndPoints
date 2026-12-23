@@ -85,7 +85,7 @@ internal sealed partial class PaymentWebhookProcessor(
 
         try
         {
-            return await scoped.InTransactionAsync(
+            var result = await scoped.InTransactionAsync(
                 async ct =>
                 {
                     if (await scoped.Set<WebhookEvent>().AnyAsync(e => e.Provider == provider.Name && e.EventId == evt.EventId, ct))
@@ -101,6 +101,10 @@ internal sealed partial class PaymentWebhookProcessor(
                     return outcome == SettlementOutcome.AmountMismatch ? WebhookResult.Rejected : WebhookResult.Processed;
                 },
                 cancellationToken);
+
+            // A company that just paid gets back in at once instead of when the cached dates run out.
+            await scope.ServiceProvider.GetRequiredService<ISubscriptionAccessCache>().InvalidateAsync(invoiceTenant, cancellationToken);
+            return result;
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {

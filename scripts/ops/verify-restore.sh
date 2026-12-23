@@ -26,16 +26,18 @@ if [ -n "${EXPECTED_MIGRATIONS:-}" ]; then
   [ "$MIGS" = "$EXPECTED_MIGRATIONS" ] && ok "migration count equals expected ($EXPECTED_MIGRATIONS)" || bad "expected $EXPECTED_MIGRATIONS migrations, found $MIGS"
 fi
 
-# 2. Every table with a tenant_id column has FORCED row-level security and the tenant_isolation policy.
+# 2. Every table with a tenant_id column has FORCED row-level security, and every one of its policies compares the
+#    tenant (append-only tables have separate SELECT/INSERT policies instead of one tenant_isolation policy).
 UNPROTECTED=$(q "
   SELECT string_agg(c.relname, ', ') FROM pg_class c
   JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
   JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped
   WHERE c.relkind = 'r'
     AND NOT (c.relrowsecurity AND c.relforcerowsecurity
-             AND EXISTS (SELECT 1 FROM pg_policies p WHERE p.schemaname = 'public' AND p.tablename = c.relname AND p.policyname = 'tenant_isolation'))")
+             AND (SELECT count(*) > 0 AND bool_and(concat(p.qual, p.with_check) LIKE '%app_current_tenant_id()%')
+                  FROM pg_policies p WHERE p.schemaname = 'public' AND p.tablename = c.relname))")
 TENANT_TABLES=$(q "SELECT count(*) FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public' WHERE a.attname = 'tenant_id' AND NOT a.attisdropped AND c.relkind = 'r'")
-if [ -z "$UNPROTECTED" ]; then ok "all $TENANT_TABLES tenant tables have forced RLS + tenant_isolation policy"; else bad "tables without forced RLS: $UNPROTECTED"; fi
+if [ -z "$UNPROTECTED" ]; then ok "all $TENANT_TABLES tenant tables have forced RLS and only tenant-bound policies"; else bad "tables without forced RLS: $UNPROTECTED"; fi
 
 # 3. Helper functions used by the policies.
 FUNCS=$(q "SELECT count(*) FROM pg_proc WHERE proname IN ('app_current_tenant_id','app_rls_bypass','plans_owner_only')")

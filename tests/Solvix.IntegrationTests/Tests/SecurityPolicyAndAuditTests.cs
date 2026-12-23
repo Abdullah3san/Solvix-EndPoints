@@ -92,7 +92,8 @@ public sealed class SecurityPolicyAndAuditTests(ApiFixture fixture)
     [Fact]
     public async Task Security_relevant_actions_are_recorded_with_actor_subject_and_origin()
     {
-        var t = await fixture.RegisterTenantAsync();
+        var t = await fixture.RegisterUnverifiedTenantAsync();
+        await fixture.VerifyEmailAsync(t.OwnerEmail);
         using var owner = fixture.CreateClient(t.Token);
         owner.DefaultRequestHeaders.UserAgent.ParseAdd("SolvixTests/1.0");
         owner.DefaultRequestHeaders.Add("X-Correlation-Id", "audit-corr-1");

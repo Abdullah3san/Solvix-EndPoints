@@ -47,6 +47,8 @@ export interface NavItem {
   icon: LucideIcon;
   /** Shown only to users holding this permission. The API enforces it regardless. */
   permission?: Permission;
+  /** Still listed when the company's subscription has ended. Everything else is closed until it is renewed. */
+  whenSubscriptionEnded?: boolean;
 }
 
 export interface NavSection {
@@ -165,8 +167,8 @@ export const navigation: NavSection[] = [
     items: [
       { label: "Workspace", href: "/settings/workspace", icon: Settings2 },
       { label: "Asset management", href: "/settings/assets", icon: SlidersHorizontal, permission: "assets.edit" },
-      { label: "My account", href: "/account/security", icon: KeyRound },
-      { label: "Billing", href: "/settings/billing", icon: CreditCard, permission: "billing.manage" },
+      { label: "My account", href: "/account/security", icon: KeyRound, whenSubscriptionEnded: true },
+      { label: "Billing", href: "/settings/billing", icon: CreditCard, permission: "billing.manage", whenSubscriptionEnded: true },
     ],
   },
 ];

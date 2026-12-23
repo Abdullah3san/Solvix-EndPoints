@@ -8,6 +8,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Solvix.SharedKernel\Solvix.SharedKernel.csproj" />
+    <ProjectReference Include="..\Solvix.Modules.Billing\Solvix.Modules.Billing.csproj" />
     <ProjectReference Include="..\Solvix.Modules.Identity\Solvix.Modules.Identity.csproj" />
     <ProjectReference Include="..\Solvix.Modules.Organization\Solvix.Modules.Organization.csproj" />
   </ItemGroup>

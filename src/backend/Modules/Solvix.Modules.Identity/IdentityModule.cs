@@ -14,6 +14,7 @@ using Solvix.Modules.Identity.Application.Emails;
 using Solvix.Modules.Identity.Application.Invitations;
 using Solvix.Modules.Identity.Application.Members;
 using Solvix.Modules.Identity.Application.Mfa;
+using Solvix.Modules.Identity.Application.Platform;
 using Solvix.Modules.Identity.Application.Provisioning;
 using Solvix.Modules.Identity.Application.Roles;
 using Solvix.Modules.Identity.Application.Security;
@@ -23,6 +24,7 @@ using Solvix.Modules.Identity.Configuration;
 using Solvix.Modules.Identity.Domain;
 using Solvix.SharedKernel.Identity;
 using Solvix.SharedKernel.Modules;
+using Solvix.SharedKernel.Platform;
 
 public sealed class IdentityModule : IModule
 {
@@ -38,6 +40,11 @@ public sealed class IdentityModule : IModule
             .ValidateOnStart();
         services.AddOptions<IdentitySecurityOptions>()
             .Bind(configuration.GetSection(IdentitySecurityOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddOptions<PlatformOptions>()
+            .Bind(configuration.GetSection(PlatformOptions.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
@@ -60,6 +67,7 @@ public sealed class IdentityModule : IModule
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<IMfaService, MfaService>();
+        services.AddScoped<ISecondFactorVerifier, SecondFactorVerifier>();
         services.AddScoped<IPrivilegeGuard, PrivilegeGuard>();
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<IInvitationService, InvitationService>();
@@ -67,6 +75,9 @@ public sealed class IdentityModule : IModule
         services.AddScoped<ISecurityPolicyService, SecurityPolicyService>();
         services.AddScoped<IIdentityProvisioningService, IdentityProvisioningService>();
         services.AddScoped<IMemberDirectory, MemberDirectory>();
+        services.AddScoped<IPlatformAuthService, PlatformAuthService>();
+        services.AddScoped<IPlatformAdminLookup, PlatformAdminLookup>();
+        services.AddScoped<IPlatformAuditLog, PlatformAuditLog>();
 
         // One resolver instance per scope behind three interfaces; cache invalidations are
         // replayed after commit by the two interceptors, which the DbContext picks up from DI.

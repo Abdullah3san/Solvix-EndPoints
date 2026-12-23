@@ -29,7 +29,12 @@ public sealed class BillingModule : IModule
         services.AddSingleton<IValidateOptions<BillingOptions>, BillingOptionsValidator>();
 
         services.AddScoped<IDeviceEntitlementProvider, EntitlementService>();
+        services.AddScoped<SubscriptionTermsApplier>();
         services.AddScoped<ISubscriptionProvisioner, SubscriptionProvisioner>();
+        services.AddScoped<SubscriptionAccess>();
+        services.AddScoped<ISubscriptionAccess>(sp => sp.GetRequiredService<SubscriptionAccess>());
+        services.AddScoped<ISubscriptionAccessCache>(sp => sp.GetRequiredService<SubscriptionAccess>());
+        services.AddScoped<IPlatformSubscriptionReader, PlatformSubscriptionReader>();
         services.AddScoped<InvoiceFactory>();
         services.AddScoped<UsageRecorder>();
         services.AddScoped<SettlementService>();

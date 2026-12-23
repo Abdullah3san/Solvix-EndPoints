@@ -11,6 +11,11 @@ export function upstreamUrl(path: string) {
   return `${serverConfig.apiBaseUrl}/api/${serverConfig.apiVersion}/${path.replace(/^\/+/, "")}`;
 }
 
+/** A percent-encoded "." or ".." arrives here decoded and would climb out of the path the caller was checked for. */
+export function hasDotSegment(path: string[]): boolean {
+  return path.some((segment) => segment === "." || segment === "..");
+}
+
 /** Headers that tell the API who the real client is. The API only honours them from this (trusted) proxy. */
 export function clientHeaders(request: NextRequest): Record<string, string> {
   const headers: Record<string, string> = {};

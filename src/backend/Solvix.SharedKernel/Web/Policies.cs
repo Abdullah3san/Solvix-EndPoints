@@ -16,6 +16,9 @@ public static class Policies
     /// satisfy the user policies.
     /// </summary>
     public const string Device = "Device";
+
+    /// <summary>The platform owner, signed in through the owner console. Carries no tenant.</summary>
+    public const string PlatformAdmin = "PlatformAdmin";
 }
 
 /// <summary>Rate limiter policy names. Registered by the API host.</summary>
@@ -29,7 +32,4 @@ public static class RateLimitPolicies
 
     /// <summary>Refresh token rotation.</summary>
     public const string Refresh = "auth-refresh";
-
-    /// <summary>Self-service sign-up.</summary>
-    public const string Registration = "auth-registration";
 }

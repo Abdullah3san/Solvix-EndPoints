@@ -3,6 +3,7 @@ namespace Solvix.Modules.Identity.Application.Audit;
 using Microsoft.EntityFrameworkCore;
 using Solvix.Modules.Identity.Domain;
 using Solvix.SharedKernel.Persistence;
+using Solvix.SharedKernel.Platform;
 using Solvix.SharedKernel.Results;
 
 public sealed record AuditEventDto(
@@ -37,7 +38,8 @@ public interface IAuditQueryService
 /// <summary>
 /// Read side of the audit trail for the CURRENT tenant. The query filter and
 /// the Row-Level Security policy both restrict it to rows of this tenant;
-/// platform-level rows (no tenant) are never visible here.
+/// platform-level rows (no tenant) are never visible here. What the platform
+/// owner did to this company is visible, but not where the owner connected from.
 /// </summary>
 internal sealed class AuditQueryService(ISolvixDbContext db) : IAuditQueryService
 {
@@ -77,7 +79,7 @@ internal sealed class AuditQueryService(ISolvixDbContext db) : IAuditQueryServic
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var term = query.Search.Trim().ToUpperInvariant();
-            events = events.Where(e => (e.Email != null && e.Email.ToUpper().Contains(term)) || (e.IpAddress != null && e.IpAddress.Contains(term)));
+            events = events.Where(e => (e.Email != null && e.Email.ToUpper().Contains(term)) || (e.IpAddress != null && e.IpAddress.Contains(term) && !e.EventType.StartsWith(PlatformAuditActions.Prefix)));
         }
 
         var total = await events.LongCountAsync(cancellationToken);
@@ -88,7 +90,10 @@ internal sealed class AuditQueryService(ISolvixDbContext db) : IAuditQueryServic
             .Take(page.SafePageSize)
             .Select(e => new AuditEventDto(
                 e.Id, e.OccurredAtUtc, e.EventType, e.Outcome, e.UserId, e.ActorUserId, e.Email,
-                e.SessionId, e.IpAddress, e.UserAgent, e.CorrelationId, e.Detail))
+                e.SessionId,
+                e.EventType.StartsWith(PlatformAuditActions.Prefix) ? null : e.IpAddress,
+                e.EventType.StartsWith(PlatformAuditActions.Prefix) ? null : e.UserAgent,
+                e.CorrelationId, e.Detail))
             .ToListAsync(cancellationToken);
         return new PagedResult<AuditEventDto>(items, page.SafePage, page.SafePageSize, total);
     }

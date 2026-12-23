@@ -8,6 +8,8 @@ using Solvix.SharedKernel.Guards;
 /// belong to several tenants through <see cref="TenantMembership"/>. Email is
 /// globally unique (case-insensitive). Credentials (password, MFA) belong to the
 /// user, never to a tenant, so no tenant administrator can read or reset them.
+/// Only the platform owner can replace a password, with a temporary one that the
+/// person must change at the next sign-in.
 /// </summary>
 public sealed class User : Entity
 {
@@ -40,6 +42,15 @@ public sealed class User : Entity
 
     /// <summary>Platform-level switch. A tenant deactivates a <see cref="TenantMembership"/> instead.</summary>
     public bool IsActive { get; private set; }
+
+    /// <summary>
+    /// Runs the platform (creates companies, manages subscriptions) through the owner
+    /// console. Grants nothing inside any company. Only ever set from server configuration.
+    /// </summary>
+    public bool IsPlatformAdmin { get; private set; }
+
+    /// <summary>The current password was issued by the platform owner and must be replaced before anything else.</summary>
+    public bool MustChangePassword { get; private set; }
 
     public DateTimeOffset? EmailVerifiedAtUtc { get; private set; }
 
@@ -96,11 +107,22 @@ public sealed class User : Entity
     public void SetPasswordHash(string passwordHash) =>
         PasswordHash = Guard.NotNullOrWhiteSpace(passwordHash, "passwordHash");
 
+    /// <summary>The person chose a new password.</summary>
     public void ChangePassword(string passwordHash, DateTimeOffset at)
     {
         SetPasswordHash(passwordHash);
         PasswordChangedAtUtc = at;
+        MustChangePassword = false;
     }
+
+    /// <summary>Someone else chose the password; it only serves to sign in once and set a personal one.</summary>
+    public void SetTemporaryPassword(string passwordHash, DateTimeOffset at)
+    {
+        ChangePassword(passwordHash, at);
+        MustChangePassword = true;
+    }
+
+    public void GrantPlatformAdmin() => IsPlatformAdmin = true;
 
     public void MarkEmailVerified(DateTimeOffset at) => EmailVerifiedAtUtc ??= at;
 

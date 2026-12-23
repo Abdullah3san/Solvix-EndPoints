@@ -8,13 +8,17 @@ using Solvix.SharedKernel.Billing;
 /// </summary>
 public static class EntitlementEvaluator
 {
-    public static SubscriptionStatus EffectiveStatus(Subscription? subscription, DateTimeOffset now, TimeSpan grace)
-    {
-        if (subscription is null)
-        {
-            return SubscriptionStatus.Expired;
-        }
+    public static SubscriptionStatus EffectiveStatus(Subscription? subscription, DateTimeOffset now, TimeSpan grace) =>
+        subscription is null
+            ? SubscriptionStatus.Expired
+            : EffectiveStatus(
+                new SubscriptionDates(subscription.Status, subscription.TrialEndsAtUtc, subscription.CurrentPeriodEndUtc, subscription.CancelAtPeriodEnd),
+                now,
+                grace);
 
+    public static SubscriptionStatus EffectiveStatus(SubscriptionDates subscription, DateTimeOffset now, TimeSpan grace)
+    {
+        ArgumentNullException.ThrowIfNull(subscription);
         switch (subscription.Status)
         {
             case SubscriptionStatus.Suspended:
@@ -57,3 +61,10 @@ public static class EntitlementEvaluator
         };
     }
 }
+
+/// <summary>The part of a subscription that decides its status: what it was set to, and when it ends.</summary>
+public sealed record SubscriptionDates(
+    SubscriptionStatus Status,
+    DateTimeOffset? TrialEndsAtUtc,
+    DateTimeOffset CurrentPeriodEndUtc,
+    bool CancelAtPeriodEnd);

@@ -4,8 +4,11 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Serilog.Context;
+using Solvix.SharedKernel.Authorization;
+using Solvix.SharedKernel.Billing;
 using Solvix.SharedKernel.Exceptions;
 using Solvix.SharedKernel.Identity;
+using Solvix.SharedKernel.Platform;
 using Solvix.SharedKernel.Tenancy;
 
 /// <summary>
@@ -18,6 +21,11 @@ using Solvix.SharedKernel.Tenancy;
 /// the member holds right now. An <c>X-Tenant-Id</c> header is accepted purely
 /// as a consistency check: if it is present and disagrees with the token, the
 /// request is rejected.
+///
+/// Two states limit an otherwise valid caller to the endpoints marked
+/// <see cref="AvailableWhenRestrictedAttribute"/>: a temporary password that has
+/// not been replaced, and a company whose subscription ended. The platform owner
+/// has no tenant at all and is let through to owner endpoints only.
 /// </summary>
 public sealed partial class TenantResolutionMiddleware(RequestDelegate next, ILogger<TenantResolutionMiddleware> logger)
 {
@@ -28,7 +36,9 @@ public sealed partial class TenantResolutionMiddleware(RequestDelegate next, ILo
         ITenantContextMutator mutator,
         ITenantDirectory directory,
         IAccessResolver accessResolver,
-        IAccessContextMutator accessContext)
+        IAccessContextMutator accessContext,
+        ISubscriptionAccess subscriptions,
+        IPlatformAdminLookup platformAdmins)
     {
         ArgumentNullException.ThrowIfNull(context);
         var principal = context.User;
@@ -43,6 +53,12 @@ public sealed partial class TenantResolutionMiddleware(RequestDelegate next, ILo
         if (context.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() is not null)
         {
             await next(context);
+            return;
+        }
+
+        if (principal.FindFirst(SolvixClaimTypes.PlatformAdmin)?.Value is { } credentialStamp)
+        {
+            await InvokeAsPlatformAdminAsync(context, credentialStamp, accessContext, platformAdmins);
             return;
         }
 
@@ -79,8 +95,14 @@ public sealed partial class TenantResolutionMiddleware(RequestDelegate next, ILo
         var resolution = await accessResolver.ResolveAsync(tenantId, userId, sessionId, context.RequestAborted);
         switch (resolution.Status)
         {
-            case AccessStatus.Granted when resolution.Grant is not null:
-                accessContext.Set(resolution.Grant);
+            case AccessStatus.Granted when resolution.Grant is { } grant:
+                if (!await subscriptions.IsActiveAsync(tenantId, context.RequestAborted))
+                {
+                    grant = grant with { Restrictions = grant.Restrictions | AccessRestrictions.SubscriptionInactive };
+                }
+
+                accessContext.Set(grant);
+                EnforceRestrictions(context, grant.Restrictions);
                 break;
             case AccessStatus.SessionInvalid:
                 throw new UnauthorizedException("Your session has ended. Sign in again.", "session_expired");
@@ -96,6 +118,49 @@ public sealed partial class TenantResolutionMiddleware(RequestDelegate next, ILo
         using (LogContext.PushProperty("SessionId", sessionId))
         {
             await next(context);
+        }
+    }
+
+    /// <summary>
+    /// The owner's token names no tenant, so nothing here enters a tenant scope. It opens
+    /// endpoints declared for the platform owner and nothing else, whatever policy they carry.
+    /// </summary>
+    private async Task InvokeAsPlatformAdminAsync(
+        HttpContext context,
+        string credentialStamp,
+        IAccessContextMutator accessContext,
+        IPlatformAdminLookup platformAdmins)
+    {
+        if (context.GetEndpoint()?.Metadata.GetMetadata<PlatformAdminAttribute>() is null)
+        {
+            throw new ForbiddenException("The owner console account cannot be used inside a company.", "platform_account");
+        }
+
+        if (!Guid.TryParse(context.User.FindFirst(SolvixClaimTypes.Subject)?.Value, out var userId)
+            || !await platformAdmins.IsCurrentAsync(userId, credentialStamp, context.RequestAborted))
+        {
+            throw new UnauthorizedException("Your session has ended. Sign in again.", "session_expired");
+        }
+
+        accessContext.SetPlatformAdmin();
+        using (LogContext.PushProperty("UserId", userId))
+        {
+            await next(context);
+        }
+    }
+
+    private static void EnforceRestrictions(HttpContext context, AccessRestrictions restrictions)
+    {
+        var allowed = context.GetEndpoint()?.Metadata.GetMetadata<AvailableWhenRestrictedAttribute>()?.Restrictions ?? AccessRestrictions.None;
+        var blocking = restrictions & ~allowed;
+        if (blocking.HasFlag(AccessRestrictions.PasswordChangeRequired))
+        {
+            throw new ForbiddenException("You signed in with a temporary password. Choose your own password to continue.", "password_change_required");
+        }
+
+        if (blocking.HasFlag(AccessRestrictions.SubscriptionInactive))
+        {
+            throw new ForbiddenException("Your company's Solvix subscription is not active. Renew it to continue.", "subscription_inactive");
         }
     }
 

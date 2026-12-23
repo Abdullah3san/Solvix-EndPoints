@@ -10,8 +10,8 @@
 #     so it can share a server whose 80/443 belong to another project. No TLS.
 #   * Session cookies are not Secure (browsers drop Secure cookies over HTTP).
 #   * E-mail is not sent (it is only logged) and e-mail verification is off, so
-#     accounts can sign in right after registering. Password reset and invitations
-#     by e-mail do not work in this mode.
+#     accounts can sign in at once. Password reset and invitations by e-mail do not
+#     work in this mode; the owner console (/platform) can set a new password.
 #   * The agent endpoint uses a self-signed certificate for the IP; agents must be
 #     installed with -ServerCertificateSha256 (shown on the enrollment page).
 #

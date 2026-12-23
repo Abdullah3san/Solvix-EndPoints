@@ -27,7 +27,7 @@ file documents surfaces, conventions and the current endpoint inventory.
   |--------|-----------------|
   | 400 | `validation_failed` |
   | 401 | `unauthorized` |
-  | 403 | `forbidden`, `cross_tenant_access`, `tenant_inactive`, `step_up_required` *(Phase 02)* |
+  | 403 | `forbidden`, `cross_tenant_access`, `tenant_inactive`, `password_change_required`, `subscription_inactive`, `platform_account`, `step_up_required` *(Phase 02)* |
   | 404 | `not_found` (also returned for other tenants' ids) |
   | 409 | `conflict`, `duplicate` |
   | 429 | `rate_limited` *(Phase 02)* |
@@ -48,8 +48,6 @@ All require an authenticated tenant member unless marked otherwise.
 
 | Method | Path | Policy | Purpose |
 |--------|------|--------|---------|
-| POST | `/api/v1/tenant/register` | anonymous | Register a workspace (tenant, profile, HQ branch, owner) |
-| GET | `/api/v1/tenant/slug-availability` | anonymous | Check slug availability |
 | GET | `/api/v1/tenant` | member | Current tenant |
 | GET | `/api/v1/tenant/overview` | member | Tenant overview counters |
 | PUT | `/api/v1/tenant` | owner | Update tenant |
@@ -73,6 +71,29 @@ All require an authenticated tenant member unless marked otherwise.
 **[Phase 02]** Policies `member/admin/owner` are replaced by named permissions. The
 endpoints keep their paths and behaviour for existing roles (Owner → Owner, Admin →
 Administrator, Member → Viewer).
+
+### Platform owner (`/api/v1/platform`)
+
+For the owner's token only (`POST auth/login`); a company's token gets 403, and the owner's token gets 403
+`platform_account` everywhere else. Details: `OWNER-CONSOLE.md`.
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| POST | `auth/login` | `{email, password, code?, recoveryCode?}` → `{mfaRequired, session}`; anonymous, rate limited |
+| GET / POST | `auth/me` · `auth/change-password` | Own account; changing the password returns a new session and ends the others |
+| GET | `summary` · `plans` | Counts for the first page · plans that can be assigned |
+| GET / POST | `tenants` | List (`search`, `page`, `pageSize`) · create a company with its administrator and subscription; returns the temporary password once |
+| GET | `tenants/slug-availability?slug=` | Whether a workspace id is free |
+| GET | `tenants/{id}` | Company with subscription, usage and people |
+| PUT / POST | `tenants/{id}/subscription` · `tenants/{id}/subscription/end` | Replace the terms · end now |
+| POST | `tenants/{id}/suspend` · `tenants/{id}/reactivate` | Shut the company out · let it back in |
+| GET / POST | `tenants/{id}/invoices` · `tenants/{id}/invoices/{invoiceId}/mark-paid` | Invoices · confirm a payment `{reference}` |
+| POST | `tenants/{id}/members/{userId}/reset-password` | New temporary password, returned once |
+| GET | `audit` | Everything done here (`tenantId`, `page`, `pageSize`) |
+
+A signed-in member can be limited: 403 `password_change_required` (temporary password still in use) and 403
+`subscription_inactive` (only billing and the own account are open). Endpoints are closed in both cases unless they are
+marked `[AvailableWhenRestricted]`.
 
 ## 4. Planned management endpoints (Phase 02)
 

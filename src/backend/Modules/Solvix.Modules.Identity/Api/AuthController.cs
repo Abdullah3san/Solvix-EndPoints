@@ -66,6 +66,7 @@ public sealed class AuthController(IAuthService auth, ISessionService sessions) 
     /// <summary>Signs the caller into another workspace they belong to. The current session ends.</summary>
     [HttpPost("switch-tenant")]
     [AuthenticatedOnly]
+    [AvailableWhenRestricted(AccessRestrictions.SubscriptionInactive)]
     [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
     public async Task<ActionResult<AuthResponse>> SwitchTenant([FromBody] SwitchTenantRequest request, CancellationToken cancellationToken) =>
         Ok(await auth.SwitchTenantAsync(request.TenantSlug, cancellationToken));
@@ -73,6 +74,7 @@ public sealed class AuthController(IAuthService auth, ISessionService sessions) 
     /// <summary>The caller, the tenant resolved for this request and the permissions held there right now.</summary>
     [HttpGet("me")]
     [AuthenticatedOnly]
+    [AvailableWhenRestricted(AccessRestrictions.PasswordChangeRequired | AccessRestrictions.SubscriptionInactive)]
     [ProducesResponseType<CurrentUserDto>(StatusCodes.Status200OK)]
     public async Task<ActionResult<CurrentUserDto>> Me(CancellationToken cancellationToken) =>
         Ok(await auth.GetCurrentAsync(cancellationToken));
@@ -80,6 +82,7 @@ public sealed class AuthController(IAuthService auth, ISessionService sessions) 
     /// <summary>The workspaces the caller can switch to.</summary>
     [HttpGet("workspaces")]
     [AuthenticatedOnly]
+    [AvailableWhenRestricted(AccessRestrictions.SubscriptionInactive)]
     [ProducesResponseType<IReadOnlyList<AuthTenantDto>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<AuthTenantDto>>> Workspaces(CancellationToken cancellationToken) =>
         Ok(await auth.ListWorkspacesAsync(cancellationToken));
@@ -87,12 +90,14 @@ public sealed class AuthController(IAuthService auth, ISessionService sessions) 
     /// <summary>The caller's own active sessions.</summary>
     [HttpGet("sessions")]
     [AuthenticatedOnly]
+    [AvailableWhenRestricted(AccessRestrictions.SubscriptionInactive)]
     [ProducesResponseType<IReadOnlyList<SessionDto>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<SessionDto>>> Sessions(CancellationToken cancellationToken) =>
         Ok(await sessions.ListMineAsync(cancellationToken));
 
     [HttpDelete("sessions/{sessionId:guid}")]
     [AuthenticatedOnly]
+    [AvailableWhenRestricted(AccessRestrictions.SubscriptionInactive)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RevokeSession(Guid sessionId, CancellationToken cancellationToken)
@@ -103,6 +108,7 @@ public sealed class AuthController(IAuthService auth, ISessionService sessions) 
 
     [HttpPost("sessions/revoke-others")]
     [AuthenticatedOnly]
+    [AvailableWhenRestricted(AccessRestrictions.SubscriptionInactive)]
     [ProducesResponseType<Application.Users.SessionsRevokedDto>(StatusCodes.Status200OK)]
     public async Task<ActionResult<Application.Users.SessionsRevokedDto>> RevokeOtherSessions(CancellationToken cancellationToken) =>
         Ok(new Application.Users.SessionsRevokedDto(await sessions.RevokeMyOtherSessionsAsync(cancellationToken)));

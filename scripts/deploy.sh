@@ -76,6 +76,10 @@ echo
 echo "==> Deployed $(git log -1 --format='%h %s')"
 compose ps --format 'table {{.Service}}\t{{.Status}}'
 echo "    Sign-in page: HTTP $code"
+if ! grep -qE '^SOLVIX_OWNER_EMAIL=.+' "$ENV_FILE"; then
+  echo "    NOTE: SOLVIX_OWNER_EMAIL is not set in $ENV_FILE, so nobody can create companies." >&2
+  echo "          Set it with SOLVIX_OWNER_PASSWORD and run this again (docs/OWNER-CONSOLE.md)." >&2
+fi
 if [[ $code != 200 && $code != 307 && $code != 308 ]]; then
   echo "The site did not answer as expected." >&2
   exit 1

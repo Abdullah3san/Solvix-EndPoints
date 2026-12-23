@@ -22,6 +22,9 @@ public interface IAuthEmails
 
     void SendPasswordChanged(string to, string displayName);
 
+    /// <summary>The platform owner issued a temporary password, which is never part of the message.</summary>
+    void SendPasswordReplaced(string to, string displayName);
+
     void SendMfaChanged(string to, string displayName, bool enabled);
 }
 
@@ -78,6 +81,16 @@ internal sealed class AuthEmails(IEmailQueue queue, IOptions<IdentitySecurityOpt
             actionLabel: null,
             actionUrl: null,
             "If you did not make this change, reset your password immediately and contact your administrator.");
+
+    public void SendPasswordReplaced(string to, string displayName) =>
+        Send(
+            to,
+            "Your password was reset",
+            displayName,
+            "Solvix support replaced the password of your account with a temporary one and signed you out everywhere. You will be asked to choose your own password at the next sign-in.",
+            actionLabel: null,
+            actionUrl: null,
+            "If you did not ask for this, contact your administrator. The temporary password is never sent by e-mail.");
 
     public void SendMfaChanged(string to, string displayName, bool enabled) =>
         Send(

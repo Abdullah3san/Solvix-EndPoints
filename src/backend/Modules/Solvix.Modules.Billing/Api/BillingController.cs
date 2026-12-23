@@ -12,9 +12,11 @@ using Solvix.SharedKernel.Web;
 /// <summary>
 /// Subscription, usage and billing data of the caller's workspace. Plan and usage are visible to every member
 /// (the UI needs the limits); anything that is money or personal billing data requires the workspace Owner.
-/// The workspace always comes from the access token; no endpoint accepts a tenant id.
+/// The workspace always comes from the access token; no endpoint accepts a tenant id. Stays reachable when the
+/// subscription has ended: this is where the company renews it.
 /// </summary>
 [ApiVersion(1.0)]
+[AvailableWhenRestricted(AccessRestrictions.SubscriptionInactive)]
 [Route("api/v{version:apiVersion}/billing")]
 public sealed class BillingController(IBillingService billing) : ApiControllerBase
 {

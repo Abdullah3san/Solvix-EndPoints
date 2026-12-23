@@ -85,6 +85,18 @@ public sealed record InvoiceListQuery(int Page = 1, int PageSize = 25, InvoiceSt
 
 public sealed record OperatorConfigureSubscriptionRequest(string? PlanCode, BillingInterval Interval, int? DeviceLimit, long? UnitPriceMinor, DateTimeOffset? PeriodEndUtc);
 
+/// <summary>
+/// Terms the platform owner sets for a company. Empty values fall back to the plan: its device limit, its
+/// price, and one billing interval (or the standard trial length) from now.
+/// </summary>
+public sealed record SubscriptionTerms(
+    string? PlanCode,
+    bool IsTrial,
+    BillingInterval Interval,
+    int? DeviceLimit,
+    long? UnitPriceMinor,
+    DateTimeOffset? PeriodEndUtc);
+
 public sealed record OperatorMarkPaidRequest(string? Reference);
 
 public sealed record OperatorSuspendRequest(string? Reason);

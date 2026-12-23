@@ -322,17 +322,10 @@ internal sealed class BillingService(
         }
 
         var planName = await db.Set<Plan>().AsNoTracking().Where(p => p.Id == subscription.PlanId).Select(p => p.Name).FirstOrDefaultAsync(cancellationToken) ?? subscription.PlanCode;
-        var status = EntitlementEvaluator.EffectiveStatus(subscription, clock.UtcNow, Grace);
-        var entitlement = EntitlementEvaluator.Evaluate(subscription, clock.UtcNow, Grace);
-        DateTimeOffset? graceEnds = status == SubscriptionStatus.PastDue ? subscription.CurrentPeriodEndUtc + Grace : null;
-        return new SubscriptionDto(
-            subscription.PlanCode, planName, status, subscription.Interval, subscription.DeviceLimit, subscription.UnitPriceMinor, subscription.Currency,
-            subscription.TrialEndsAtUtc, subscription.CurrentPeriodStartUtc, subscription.CurrentPeriodEndUtc, graceEnds, subscription.CancelAtPeriodEnd,
-            subscription.PendingPlanCode, subscription.PendingInterval, entitlement.IsEntitled, entitlement.DenyCode, entitlement.DenyMessage);
+        return BillingMapper.ToDto(subscription, planName, clock.UtcNow, Grace);
     }
 
-    private static InvoiceDto ToDto(Invoice i) =>
-        new(i.Id, i.Number, i.Status, i.Purpose, i.Currency, i.SubtotalMinor, i.TaxMinor, i.TotalMinor, i.IssuedAtUtc, i.DueAtUtc, i.PaidAtUtc, i.PeriodStartUtc, i.PeriodEndUtc, i.TermsPlanCode, i.TermsInterval);
+    private static InvoiceDto ToDto(Invoice i) => BillingMapper.ToDto(i);
 
     private static BillingProfileDto ToDto(BillingProfile p) =>
         new(p.LegalName, p.BillingEmail, p.AddressLine1, p.AddressLine2, p.City, p.Region, p.PostalCode, p.CountryCode, p.TaxId);

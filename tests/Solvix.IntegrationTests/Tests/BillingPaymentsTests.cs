@@ -344,7 +344,12 @@ public sealed class BillingPaymentsTests(ApiFixture fixture)
             await owner.PostAsync("/api/v1/billing/subscription/cancel", null);
         }
 
-        await fixture.ExecutePlatformSqlAsync("UPDATE subscriptions SET current_period_end_utc = now() - interval '10 days', current_period_start_utc = now() - interval '40 days' WHERE tenant_id IN (@a, @b)", ("a", unpaid.TenantId), ("b", cancelled.TenantId));
+        var tokens = new Dictionary<Guid, string>
+        {
+            [unpaid.TenantId] = await fixture.CreateTokenAsync(unpaid),
+            [cancelled.TenantId] = await fixture.CreateTokenAsync(cancelled),
+        };
+        await fixture.SetSubscriptionAsync("current_period_end_utc = now() - interval '10 days', current_period_start_utc = now() - interval '40 days'", unpaid.TenantId, cancelled.TenantId);
         await RunJobsAsync();
 
         Assert.Equal("Expired", await Scalar("SELECT status FROM subscriptions WHERE tenant_id = @t", unpaid.TenantId));
@@ -353,7 +358,7 @@ public sealed class BillingPaymentsTests(ApiFixture fixture)
         // Neither can add devices any more.
         foreach (var (t, code) in new[] { (unpaid, "subscription_expired"), (cancelled, "subscription_cancelled") })
         {
-            var denied = await fixture.PostEnrollAsync(await fixture.CreateTokenAsync(t), System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256), DeviceTestKit.Identity());
+            var denied = await fixture.PostEnrollAsync(tokens[t.TenantId], System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256), DeviceTestKit.Identity());
             await HttpAssert.ProblemAsync(denied, HttpStatusCode.PaymentRequired, code);
         }
 

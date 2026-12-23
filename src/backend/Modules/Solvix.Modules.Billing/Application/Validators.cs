@@ -39,6 +39,17 @@ public sealed class OperatorConfigureSubscriptionRequestValidator : AbstractVali
     }
 }
 
+public sealed class SubscriptionTermsValidator : AbstractValidator<SubscriptionTerms>
+{
+    public SubscriptionTermsValidator()
+    {
+        RuleFor(x => x.PlanCode).NotEmpty().MaximumLength(32).Matches("^[a-z0-9-]+$");
+        RuleFor(x => x.Interval).IsInEnum();
+        RuleFor(x => x.DeviceLimit).InclusiveBetween(1, 1_000_000).When(x => x.DeviceLimit is not null);
+        RuleFor(x => x.UnitPriceMinor).InclusiveBetween(0, 1_000_000_000).When(x => x.UnitPriceMinor is not null);
+    }
+}
+
 public sealed class OperatorMarkPaidRequestValidator : AbstractValidator<OperatorMarkPaidRequest>
 {
     public OperatorMarkPaidRequestValidator()

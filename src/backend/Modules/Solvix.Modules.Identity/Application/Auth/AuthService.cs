@@ -11,6 +11,7 @@ using Solvix.Modules.Identity.Application.Sessions;
 using Solvix.Modules.Identity.Configuration;
 using Solvix.Modules.Identity.Domain;
 using Solvix.SharedKernel.Abstractions;
+using Solvix.SharedKernel.Authorization;
 using Solvix.SharedKernel.Exceptions;
 using Solvix.SharedKernel.Identity;
 using Solvix.SharedKernel.Persistence;
@@ -49,7 +50,7 @@ internal sealed partial class AuthService(
     ILoginAttemptTracker attempts,
     IOneTimeTokenService oneTimeTokens,
     ISessionManager sessions,
-    ISecretProtector protector,
+    ISecondFactorVerifier secondFactor,
     IAuthAuditLog audit,
     IAuthEmails emails,
     ITenantDirectory tenantDirectory,
@@ -176,32 +177,8 @@ internal sealed partial class AuthService(
             throw new UnauthorizedException("This sign-in attempt has expired. Sign in again.", "mfa_challenge_invalid");
         }
 
-        var verified = false;
         var usedRecoveryCode = !string.IsNullOrWhiteSpace(request.RecoveryCode) && string.IsNullOrWhiteSpace(request.Code);
-        if (!usedRecoveryCode)
-        {
-            var step = Totp.Verify(protector.Unprotect(user.MfaSecret!), request.Code, clock.UtcNow, user.MfaLastUsedStep);
-            if (step is { } matched)
-            {
-                // Atomic claim of the time step: the same code can never be accepted twice, even by parallel requests.
-                var claimed = await db.Set<User>()
-                    .Where(u => u.Id == user.Id && (u.MfaLastUsedStep == null || u.MfaLastUsedStep < matched))
-                    .ExecuteUpdateAsync(s => s.SetProperty(u => u.MfaLastUsedStep, (long?)matched), cancellationToken);
-                verified = claimed == 1;
-            }
-        }
-        else if (RecoveryCodes.Normalize(request.RecoveryCode) is { } recovery)
-        {
-            var hash = protector.KeyedHash(recovery);
-            var now = clock.UtcNow;
-
-            // Atomic single use: only one request can flip used_at_utc from NULL.
-            var used = await db.Set<UserRecoveryCode>()
-                .Where(c => c.UserId == user.Id && c.CodeHash == hash && c.UsedAtUtc == null)
-                .ExecuteUpdateAsync(s => s.SetProperty(c => c.UsedAtUtc, (DateTimeOffset?)now), cancellationToken);
-            verified = used == 1;
-        }
-
+        var verified = await secondFactor.VerifyAsync(user, request.Code, request.RecoveryCode, cancellationToken);
         if (!verified)
         {
             var failures = await oneTimeTokens.RegisterFailedAttemptAsync(challenge, cancellationToken);
@@ -338,7 +315,9 @@ internal sealed partial class AuthService(
             [.. grant.Permissions.Order(StringComparer.Ordinal)],
             user.MfaEnabled,
             grant.MfaVerified,
-            grant.MfaEnrollmentRequired);
+            grant.MfaEnrollmentRequired,
+            grant.Restrictions.HasFlag(AccessRestrictions.PasswordChangeRequired),
+            grant.Restrictions.HasFlag(AccessRestrictions.SubscriptionInactive));
     }
 
     public async Task<IReadOnlyList<AuthTenantDto>> ListWorkspacesAsync(CancellationToken cancellationToken)

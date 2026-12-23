@@ -30,7 +30,7 @@ of *changed-plan* subscriptions use the new catalog price. A renewal of an uncha
 ## Subscription lifecycle
 
 ```
-register ─► Trialing (starter, TrialDays, default 14)
+owner creates the company ─► Trialing (TrialDays unless an end date is set) or Active, on the agreed plan
                 │ pay an invoice
                 ▼
              Active ──period ends unpaid──► PastDue (grace, default 7 d, still allowed) ──► Expired
@@ -48,6 +48,9 @@ register ─► Trialing (starter, TrialDays, default 14)
   (`Proration`); the new period starts at payment. **Downgrade / lateral** is scheduled for the period end and is refused
   if current usage exceeds the target limit; it is re-checked when the renewal invoice is generated (dropped, with an
   audit event, if the fleet no longer fits). Re-selecting the current plan cancels a scheduled change.
+* **A subscription that has ended closes the product, not just enrollment:** members can only open Billing and their own
+  account (403 `subscription_inactive` elsewhere) until a new one starts. Devices already enrolled keep reporting.
+* The platform owner sets, extends, replaces and ends subscriptions in the owner console (`OWNER-CONSOLE.md`).
 * Cancel/resume: `POST /billing/subscription/cancel|resume` (owner). Cancellation applies at the period end.
 
 ## Device limits are enforced on the server
@@ -105,7 +108,9 @@ owner pays it (or an operator confirms a transfer). Automatic card-on-file charg
 (`solvix.billing.job_failures`): expire trials, cancel at period end, expire after grace, issue renewal invoices, record the
 daily usage peak. It can be disabled (`Worker:Enabled=false`) and is idempotent if run twice.
 
-## Operator API (Enterprise, manual payments, suspension)
+## Operator API (for scripts)
+
+The owner console does all of this by hand; this API with a static key is for automation such as a finance system.
 
 Header `X-Operator-Key: <Solvix:Billing:OperatorApiKey>` (≥ 32 chars, constant-time compare, rate limited). **If the key is
 not configured the endpoints return 404.** Restrict the route to an internal network at the proxy.
@@ -114,11 +119,11 @@ not configured the endpoints return 404.** Restrict the route to an internal net
 |--------|------|---------|
 | PUT | `subscription` | Set negotiated terms: `{planCode:"enterprise", interval, deviceLimit, unitPriceMinor, periodEndUtc}` |
 | POST | `invoices/{invoiceId}/mark-paid` | Confirm a bank transfer `{reference}` (idempotent) |
-| POST | `suspend` / `reactivate` | Block / restore device enrollment |
+| POST | `suspend` / `reactivate` | Suspend / restore the *subscription* (members keep Billing). To shut a company out completely, suspend it in the owner console |
 | PUT | `tax-rate` | `{taxRateBasisPoints}` for this tenant |
 
 Every call names exactly one tenant and runs inside a scope bound to *that* tenant (RLS applies); an invoice id belonging to
-another tenant is a 404. All actions are written to `subscription_events` with actor `Operator`.
+another tenant is a 404. All actions are written to `subscription_events` with actor `Operator` and to the audit log.
 
 Example (Enterprise, 500 devices, $1,500/month):
 
@@ -161,5 +166,4 @@ voiding/re-issuing or confirming via `mark-paid` once the amounts are reconciled
   yet; notify customers from your finance tooling using `GET invoices`).
 * Single currency per plan (USD seeded). Prices are not localised; tax is a single rate (no VAT-OSS / jurisdiction logic).
 * Refunds and credit notes are handled in the payment provider; Solvix records the payment and shows the invoice as paid.
-* A new workspace gets a free trial; there is no abuse control against repeated sign-ups beyond the per-address
-  registration rate limit.
+* Trials cannot be abused by signing up repeatedly: only the platform owner creates companies.

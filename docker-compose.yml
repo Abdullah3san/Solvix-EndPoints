@@ -83,6 +83,10 @@ services:
       Solvix__Identity__DataProtectionKey: ${SOLVIX_IDENTITY_DATA_PROTECTION_KEY:?set SOLVIX_IDENTITY_DATA_PROTECTION_KEY in .env}
       Solvix__Identity__WebBaseUrl: ${SOLVIX_WEB_BASE_URL:-http://localhost:3000}
       Solvix__Identity__RequireEmailVerification: ${SOLVIX_REQUIRE_EMAIL_VERIFICATION:-true}
+      # The platform owner (you): created on the first start, opens the owner console at /platform. See docs/OWNER-CONSOLE.md.
+      Solvix__Platform__OwnerEmail: ${SOLVIX_OWNER_EMAIL:-}
+      Solvix__Platform__OwnerPassword: ${SOLVIX_OWNER_PASSWORD:-}
+      Solvix__Platform__OwnerDisplayName: ${SOLVIX_OWNER_DISPLAY_NAME:-Platform owner}
       Solvix__Email__FromAddress: ${SOLVIX_EMAIL_FROM:-no-reply@solvix.local}
       Solvix__Email__Smtp__Host: ${SOLVIX_SMTP_HOST:-mailpit}
       Solvix__Email__Smtp__Port: ${SOLVIX_SMTP_PORT:-1025}

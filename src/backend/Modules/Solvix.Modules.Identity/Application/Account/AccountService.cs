@@ -2,6 +2,7 @@ namespace Solvix.Modules.Identity.Application.Account;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Solvix.Modules.Identity.Application.Access;
 using Solvix.Modules.Identity.Application.Audit;
 using Solvix.Modules.Identity.Application.Emails;
 using Solvix.Modules.Identity.Application.Security;
@@ -44,6 +45,7 @@ internal sealed class AccountService(
     ILoginAttemptTracker attempts,
     IOneTimeTokenService oneTimeTokens,
     ISessionManager sessions,
+    IAccessCache accessCache,
     IAuthAuditLog audit,
     IAuthEmails emails,
     ITenantContextMutator tenantContextMutator,
@@ -138,6 +140,7 @@ internal sealed class AccountService(
         // It does NOT bypass MFA: the next sign-in still asks for the second factor.
         user.MarkEmailVerified(clock.UtcNow);
         await attempts.ClearAsync(user.Id, cancellationToken);
+        await accessCache.InvalidateUserEverywhereAsync(user.Id, cancellationToken);
         var revoked = await sessions.RevokeAllAsync(user.Id, tenantId: null, exceptSessionId: null, SessionRevocationReasons.PasswordReset, cancellationToken);
         await audit.RecordForUserAsync(
             AuditEvents.PasswordResetCompleted, AuditOutcome.Success, user, cancellationToken, detail: $"sessions_revoked={revoked}");
@@ -177,6 +180,7 @@ internal sealed class AccountService(
 
         await attempts.ReleaseAsync(user.Id, cancellationToken);
         await passwords.ChangeAsync(user, request.NewPassword, "newPassword", additionalTenantId: null, cancellationToken);
+        await accessCache.InvalidateUserEverywhereAsync(user.Id, cancellationToken);
 
         // Every other session ends; the one making the change stays signed in.
         var revoked = await sessions.RevokeAllAsync(user.Id, tenantId: null, sessionId, SessionRevocationReasons.PasswordChanged, cancellationToken);

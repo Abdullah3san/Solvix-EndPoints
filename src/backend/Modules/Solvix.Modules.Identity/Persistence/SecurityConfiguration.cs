@@ -32,5 +32,10 @@ internal sealed class AuthAuditEventConfiguration : IEntityTypeConfiguration<Aut
         builder.HasIndex(e => new { e.TenantId, e.OccurredAtUtc });
         builder.HasIndex(e => new { e.TenantId, e.UserId, e.OccurredAtUtc });
         builder.HasIndex(e => new { e.TenantId, e.EventType, e.OccurredAtUtc });
+
+        // The owner console lists its own few events across all tenants; without this it would scan every sign-in.
+        builder.HasIndex(e => e.OccurredAtUtc)
+            .HasDatabaseName("ix_auth_audit_events_platform")
+            .HasFilter("event_type LIKE 'platform.%'");
     }
 }

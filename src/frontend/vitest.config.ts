@@ -12,6 +12,10 @@ export default defineConfig({
     globals: false,
   },
   resolve: {
-    alias: { "@": path.resolve(__dirname, "src") },
+    alias: {
+      "@": path.resolve(__dirname, "src"),
+      // Next.js resolves this marker itself while bundling; there is no package to import.
+      "server-only": path.resolve(__dirname, "node_modules/next/dist/compiled/server-only/empty.js"),
+    },
   },
 });

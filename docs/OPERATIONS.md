@@ -35,8 +35,8 @@
 | `SolvixPaymentMismatch` (page) | provider payment ≠ invoice | follow `docs/BILLING.md` *Reconciling payments*; refund duplicates in the provider dashboard |
 | `SolvixWebhookSignatureFailures` | rotated/wrong `Stripe:WebhookSecret`, or probing | compare the secret in the provider dashboard with config; if unchanged and sustained, check source IPs and rate-limit at the proxy |
 | `SolvixBillingJobFailing` | a tenant's renewal threw | grep `Billing job failed for tenant`; the job continues for others and retries hourly; renewals are idempotent |
-| `SolvixEnrollmentsDeniedBurst` | a customer at its limit / lapsed | contact the customer; `GET usage`; raise limits via the operator API if intended |
-| `SolvixAuthThrottling` | credential stuffing, signup abuse, a runaway client | identify the source address in access logs; block at the proxy/WAF |
+| `SolvixEnrollmentsDeniedBurst` | a customer at its limit / lapsed | contact the customer; `GET usage`; extend or raise the limit in the owner console if intended |
+| `SolvixAuthThrottling` | credential stuffing, a runaway client | identify the source address in access logs; block at the proxy/WAF |
 | `SolvixSlaBreachSpike` | queue backlog, technicians offline | check *Escalated/Overdue* queues; staffing |
 | `SolvixInboundEmailSilent` | mail relay stopped | check the forwarding flow and the channel's *last received* time |
 

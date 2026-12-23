@@ -114,6 +114,10 @@ services:
       Solvix__Identity__WebBaseUrl: https://${SOLVIX_DOMAIN}
       Solvix__Identity__MfaIssuer: ${SOLVIX_MFA_ISSUER:-Solvix}
       Solvix__Identity__RequireEmailVerification: "true"
+      # The platform owner (you): created on the first start, opens the owner console at /platform. See docs/OWNER-CONSOLE.md.
+      Solvix__Platform__OwnerEmail: ${SOLVIX_OWNER_EMAIL:-}
+      Solvix__Platform__OwnerPassword: ${SOLVIX_OWNER_PASSWORD:-}
+      Solvix__Platform__OwnerDisplayName: ${SOLVIX_OWNER_DISPLAY_NAME:-Platform owner}
       Solvix__Email__FromAddress: ${SOLVIX_EMAIL_FROM:?set SOLVIX_EMAIL_FROM}
       Solvix__Email__FromName: ${SOLVIX_EMAIL_FROM_NAME:-Solvix}
       Solvix__Email__Smtp__Host: ${SOLVIX_SMTP_HOST:?set SOLVIX_SMTP_HOST}
@@ -189,7 +193,7 @@ services:
 
       # --- Helpdesk, reporting and billing (Phase 12) ----------------------------------------
       # Billing: "manual" (invoices, an operator confirms payments) or "stripe" (hosted checkout +
-      # signed webhooks). New workspaces start a trial; see docs/BILLING.md.
+      # signed webhooks). The owner sets each company's plan or trial; see docs/BILLING.md.
       Solvix__Billing__Provider: ${SOLVIX_BILLING_PROVIDER:-manual}
       Solvix__Billing__TrialDays: ${SOLVIX_BILLING_TRIAL_DAYS:-14}
       Solvix__Billing__PublicAppUrl: https://${SOLVIX_DOMAIN}

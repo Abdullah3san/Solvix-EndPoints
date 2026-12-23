@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Alert } from "@/components/ui/alert";
-import { authPost } from "@/lib/api/client";
+import { api, authPost } from "@/lib/api/client";
 import { isApiError } from "@/lib/api/errors";
 import type { MfaChallengeDto, PasswordRulesDto, PublicSession } from "@/lib/api/types";
 import { fieldErrorsFrom, messageFrom } from "@/lib/forms";
@@ -57,6 +57,81 @@ export function PasswordRulesHint({ rules }: { rules: PasswordRulesDto | null })
   if (rules.requireDigit) parts.push("a digit");
   if (rules.requireSymbol) parts.push("a symbol");
   return <>Use {parts.join(", ")}. Avoid common passwords and your own name.</>;
+}
+
+/**
+ * Shown when someone signed in with a temporary password from an administrator.
+ * Nothing else in the product opens until they choose their own.
+ */
+export function ReplacePasswordForm({ email, rules }: { email: string; rules: PasswordRulesDto }) {
+  const router = useRouter();
+  const [pending, setPending] = React.useState(false);
+  const [formError, setFormError] = React.useState<string | null>(null);
+  const [errors, setErrors] = React.useState<Record<string, string>>({});
+
+  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const newPassword = String(data.get("newPassword") ?? "");
+    if (newPassword !== String(data.get("confirm") ?? "")) {
+      setErrors({ confirm: "The passwords do not match." });
+      return;
+    }
+    setErrors({});
+    setFormError(null);
+    setPending(true);
+    try {
+      await api.post("auth/change-password", { currentPassword: String(data.get("currentPassword") ?? ""), newPassword });
+      router.replace("/dashboard");
+      router.refresh();
+    } catch (e) {
+      const fields = fieldErrorsFrom(e);
+      setErrors(fields);
+      if (Object.keys(fields).length === 0) setFormError(messageFrom(e, "The password could not be changed."));
+      setPending(false);
+    }
+  }
+
+  async function signOut() {
+    await authPost("/api/auth/logout").catch(() => undefined);
+    router.replace("/login");
+    router.refresh();
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="space-y-5" noValidate>
+      <div>
+        <h1 className="text-2xl font-semibold">Choose your own password</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          You signed in as <span className="font-medium text-foreground">{email}</span> with a temporary password. Replace it to continue.
+        </p>
+      </div>
+      {formError ? <Alert tone="error">{formError}</Alert> : null}
+      <input type="hidden" name="username" autoComplete="username" value={email} readOnly />
+      <Field label="Temporary password" htmlFor="currentPassword" error={errors.currentPassword} required>
+        <Input id="currentPassword" name="currentPassword" type="password" autoComplete="current-password" required aria-invalid={!!errors.currentPassword} />
+      </Field>
+      <Field label="New password" htmlFor="newPassword" error={errors.newPassword} required>
+        <Input id="newPassword" name="newPassword" type="password" autoComplete="new-password" required aria-invalid={!!errors.newPassword} />
+      </Field>
+      {!errors.newPassword ? (
+        <p className="-mt-3 text-xs text-muted-foreground">
+          <PasswordRulesHint rules={rules} />
+        </p>
+      ) : null}
+      <Field label="Repeat new password" htmlFor="confirm" error={errors.confirm} required>
+        <Input id="confirm" name="confirm" type="password" autoComplete="new-password" required aria-invalid={!!errors.confirm} />
+      </Field>
+      <Button type="submit" className="w-full" loading={pending}>
+        Save and continue
+      </Button>
+      <p className="text-center text-sm">
+        <button type="button" className="text-muted-foreground hover:underline" onClick={signOut}>
+          Sign out
+        </button>
+      </p>
+    </form>
+  );
 }
 
 const loginSchema = z.object({
@@ -203,6 +278,7 @@ export function LoginForm() {
         <p className="mt-1 text-sm text-muted-foreground">Welcome back. Enter your credentials to continue.</p>
       </div>
       {reason === "expired" ? <Alert tone="info">Your session has ended. Please sign in again.</Alert> : null}
+      {reason === "suspended" ? <Alert tone="error">This workspace is suspended, so nobody can sign in to it. Contact your Solvix provider.</Alert> : null}
       {reason === "verified" ? <Alert tone="success">Your e-mail address is confirmed. You can sign in now.</Alert> : null}
       {reason === "reset" ? <Alert tone="success">Your password was changed and all sessions were signed out. Sign in with the new password.</Alert> : null}
       {reason === "joined" ? <Alert tone="success">Invitation accepted. Sign in to open the workspace.</Alert> : null}
@@ -219,110 +295,12 @@ export function LoginForm() {
       <Button type="submit" className="w-full" loading={pending}>
         Sign in
       </Button>
-      <div className="flex justify-between text-sm text-muted-foreground">
-        <Link href="/forgot-password" className="font-medium text-primary hover:underline">
+      <div className="flex justify-between gap-4 text-sm text-muted-foreground">
+        <Link href="/forgot-password" className="shrink-0 font-medium text-primary hover:underline">
           Forgot password?
         </Link>
-        <span>
-          New to Solvix?{" "}
-          <Link href="/register" className="font-medium text-primary hover:underline">
-            Create a workspace
-          </Link>
-        </span>
+        <span className="text-right">No account? Your administrator or Solvix provider sets it up.</span>
       </div>
-    </form>
-  );
-}
-
-const registerSchema = z.object({
-  companyName: z.string().trim().min(2, "Company name is required").max(200),
-  slug: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .regex(/^$|^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/, "3-63 lowercase letters, digits or hyphens")
-    .refine((s) => !s.includes("--"), "No consecutive hyphens"),
-  ownerDisplayName: z.string().trim().min(1, "Your name is required").max(200),
-  ownerEmail: z.email("Enter a valid e-mail address"),
-  ownerPassword: z.string().min(1, "Choose a password"),
-});
-
-export function RegisterForm({ rules }: { rules: PasswordRulesDto | null }) {
-  const router = useRouter();
-  const [pending, setPending] = React.useState(false);
-  const [formError, setFormError] = React.useState<string | null>(null);
-  const [errors, setErrors] = React.useState<Record<string, string>>({});
-  const [sentTo, setSentTo] = React.useState<string | null>(null);
-
-  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setFormError(null);
-    const data = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>;
-    const parsed = registerSchema.safeParse(data);
-    if (!parsed.success) {
-      setErrors(issuesToErrors(parsed.error.issues));
-      return;
-    }
-    setErrors({});
-    setPending(true);
-    try {
-      const result = await authPost<{ emailVerificationRequired: boolean }>("/api/auth/register", { ...parsed.data, slug: parsed.data.slug || null });
-      if (result.emailVerificationRequired) {
-        setSentTo(parsed.data.ownerEmail);
-      } else {
-        router.replace("/dashboard");
-        router.refresh();
-      }
-    } catch (e) {
-      setErrors(fieldErrorsFrom(e));
-      setFormError(messageFrom(e, "Registration failed."));
-    } finally {
-      setPending(false);
-    }
-  }
-
-  if (sentTo) {
-    return <CheckYourInbox email={sentTo} purpose="confirm your address and finish setting up the workspace" />;
-  }
-
-  return (
-    <form onSubmit={onSubmit} className="space-y-5" noValidate>
-      <div>
-        <h1 className="text-2xl font-semibold">Create your workspace</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Sets up your company, a headquarters branch and your administrator account.</p>
-      </div>
-      {formError ? <Alert tone="error">{formError}</Alert> : null}
-      <Field label="Company name" htmlFor="companyName" error={errors.companyName} required>
-        <Input id="companyName" name="companyName" autoComplete="organization" required aria-invalid={!!errors.companyName} />
-      </Field>
-      <Field label="Workspace id" htmlFor="slug" error={errors.slug} hint="Lowercase letters, digits and hyphens. Leave empty to derive it from the company name.">
-        <Input id="slug" name="slug" placeholder="acme" aria-invalid={!!errors.slug} />
-      </Field>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Your name" htmlFor="ownerDisplayName" error={errors.ownerDisplayName} required>
-          <Input id="ownerDisplayName" name="ownerDisplayName" autoComplete="name" required aria-invalid={!!errors.ownerDisplayName} />
-        </Field>
-        <Field label="E-mail" htmlFor="ownerEmail" error={errors.ownerEmail} required>
-          <Input id="ownerEmail" name="ownerEmail" type="email" autoComplete="email" required aria-invalid={!!errors.ownerEmail} />
-        </Field>
-      </div>
-      <Field label="Password" htmlFor="ownerPassword" error={errors.ownerPassword} hint={rules ? undefined : "Choose a strong password."} required>
-        <Input id="ownerPassword" name="ownerPassword" type="password" autoComplete="new-password" required aria-invalid={!!errors.ownerPassword} />
-      </Field>
-      {!errors.ownerPassword ? (
-        <p className="-mt-3 text-xs text-muted-foreground">
-          <PasswordRulesHint rules={rules} />
-        </p>
-      ) : null}
-      <Button type="submit" className="w-full" loading={pending}>
-        Create workspace
-      </Button>
-      <p className="text-center text-sm text-muted-foreground">
-        Already have an account?{" "}
-        <Link href="/login" className="font-medium text-primary hover:underline">
-          Sign in
-        </Link>
-      </p>
     </form>
   );
 }

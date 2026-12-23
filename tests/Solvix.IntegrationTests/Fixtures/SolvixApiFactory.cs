@@ -32,6 +32,10 @@ public class SolvixApiFactory : WebApplicationFactory<Program>
 
     public const string OperatorKey = "integration-tests-operator-key-0123456789abcdef";
 
+    public const string PlatformOwnerEmail = "platform-owner@solvix.test";
+
+    public const string PlatformOwnerPassword = "Console-Passw0rd!";
+
     public const string AgentPublicUrl = "https://agents.solvix.test:8443/";
 
     /// <summary>Stand-in for the published agent: the package must carry these exact bytes.</summary>
@@ -74,6 +78,9 @@ public class SolvixApiFactory : WebApplicationFactory<Program>
             ["Solvix__Identity__DataProtectionKey"] = "integration-tests-data-protection-key-0123456789",
             ["Solvix__Identity__WebBaseUrl"] = WebBaseUrl,
             ["Solvix__Identity__RequireEmailVerification"] = "true",
+            ["Solvix__Platform__OwnerEmail"] = PlatformOwnerEmail,
+            ["Solvix__Platform__OwnerPassword"] = PlatformOwnerPassword,
+            ["Solvix__Platform__SessionMinutes"] = "480",
 
             // The suite sends many e-mails to the same accounts back to back.
             ["Solvix__Identity__EmailCooldownSeconds"] = "0",
@@ -83,7 +90,6 @@ public class SolvixApiFactory : WebApplicationFactory<Program>
             ["Solvix__RateLimiting__Credentials__PermitLimit"] = "100000",
             ["Solvix__RateLimiting__Email__PermitLimit"] = "100000",
             ["Solvix__RateLimiting__Refresh__PermitLimit"] = "100000",
-            ["Solvix__RateLimiting__Registration__PermitLimit"] = "100000",
             ["Solvix__Logging__Format"] = "text",
             ["Solvix__Cors__AllowedOrigins__0"] = "http://localhost:3000",
             // The real fleet adapter is used everywhere; AssistantHost swaps in the demo fleet for chat tests.

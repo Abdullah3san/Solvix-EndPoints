@@ -45,29 +45,34 @@ function base64UrlDecode(input: string): string {
   return Buffer.from(padded, "base64").toString("utf8");
 }
 
+/** The payload of a JWT, unverified and unchecked. Null when it is not a JWT at all. */
+export function decodeJwtPayload<T>(token: string | undefined | null): Partial<T> | null {
+  const parts = token?.split(".");
+  if (parts?.length !== 3) return null;
+  try {
+    return JSON.parse(base64UrlDecode(parts[1])) as Partial<T> | null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Reads the claims of a JWT WITHOUT verifying the signature. This is only used
  * for UX decisions (refresh or redirect when expired); authorization is always
  * enforced by the API, which validates the signature and the session.
  */
 export function parseSessionClaims(token: string | undefined | null): SessionClaims | null {
-  if (!token) return null;
-  const parts = token.split(".");
-  if (parts.length !== 3) return null;
-  try {
-    const payload = JSON.parse(base64UrlDecode(parts[1])) as Partial<SessionClaims>;
-    if (
-      typeof payload.sub !== "string" ||
-      typeof payload.tid !== "string" ||
-      typeof payload.sid !== "string" ||
-      typeof payload.exp !== "number"
-    ) {
-      return null;
-    }
-    return payload as SessionClaims;
-  } catch {
+  const payload = decodeJwtPayload<SessionClaims>(token);
+  if (
+    !payload ||
+    typeof payload.sub !== "string" ||
+    typeof payload.tid !== "string" ||
+    typeof payload.sid !== "string" ||
+    typeof payload.exp !== "number"
+  ) {
     return null;
   }
+  return payload as SessionClaims;
 }
 
 export function isSessionValid(token: string | undefined | null, now: number = Date.now()): boolean {

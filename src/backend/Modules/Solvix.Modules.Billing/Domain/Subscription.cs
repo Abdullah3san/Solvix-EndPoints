@@ -64,6 +64,9 @@ public sealed class Subscription : TenantEntity
         SuspensionReason = null;
     }
 
+    /// <summary>A subscription without terms yet: call <see cref="ConfigureTrial"/> or <see cref="ConfigureNegotiated"/> before saving.</summary>
+    internal static Subscription For(Guid tenantId) => new(tenantId);
+
     public static Subscription StartTrial(Guid tenantId, Plan plan, DateTimeOffset now, int trialDays)
     {
         ArgumentNullException.ThrowIfNull(plan);
@@ -180,6 +183,14 @@ public sealed class Subscription : TenantEntity
     {
         Status = SubscriptionStatus.Suspended;
         SuspensionReason = reason.Length <= 500 ? reason : reason[..500];
+    }
+
+    /// <summary>A free trial with an explicit end, granted or extended by the operator. It ends without a grace period or an invoice.</summary>
+    public void ConfigureTrial(Plan plan, int deviceLimit, DateTimeOffset start, DateTimeOffset end)
+    {
+        ConfigureNegotiated(plan, BillingInterval.Monthly, deviceLimit, 0, start, end);
+        Status = SubscriptionStatus.Trialing;
+        TrialEndsAtUtc = end;
     }
 
     /// <summary>Operator-managed (Enterprise / negotiated) terms. Period end is set explicitly.</summary>

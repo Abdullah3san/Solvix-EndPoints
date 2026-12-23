@@ -71,7 +71,7 @@ Invariants, each with an automated test:
 | TOTP MFA + recovery codes; WebAuthn/passkeys | Phase 02 (TOTP), Phase 10 (WebAuthn) |
 | MFA mandatory: partner users, Owners, any role with tier-2/3 permissions | Phase 02 |
 | Step-up: `auth_time` ≤ 10 min for tier-2/3 commands, approvals, remote sessions, role/grant changes, enrollment-token creation, tenant deletion/export | Phase 02 policy, enforced as features ship |
-| Login/MFA/registration rate limits per IP and per account (Redis; **fail closed**) | Phase 02 |
+| Login/MFA rate limits per IP and per account (Redis; **fail closed**) | Phase 02 |
 | Breached-password check (offline k-anonymity list) | Phase 02 |
 | E-mail verification, invitations, password reset (single-use, hashed, 30 min) | Phase 02 |
 | OIDC SSO (Entra ID, Google) | post-V1 |

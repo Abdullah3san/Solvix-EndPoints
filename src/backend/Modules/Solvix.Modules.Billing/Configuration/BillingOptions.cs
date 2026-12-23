@@ -10,9 +10,8 @@ public sealed class BillingOptions
     /// <summary><c>manual</c> (invoices only, operator confirms payment) or <c>stripe</c> (hosted checkout + signed webhooks).</summary>
     public string Provider { get; set; } = "manual";
 
+    /// <summary>Length of a trial when the platform owner sets no end date.</summary>
     public int TrialDays { get; set; } = 14;
-
-    public string TrialPlanCode { get; set; } = "starter";
 
     /// <summary>After a period ends unpaid, devices can still be enrolled for this many days.</summary>
     public int GracePeriodDays { get; set; } = 7;

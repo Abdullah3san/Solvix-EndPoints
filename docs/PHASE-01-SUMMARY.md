@@ -17,7 +17,7 @@
 | 11 | API versioning | Done | Asp.Versioning 10, URL segment `/api/v1`, versioned OpenAPI |
 | 12 | Environment variables | Done | options classes + validation, `.env.example`, compose wiring |
 | 13 | Migration infrastructure | Done | EF migrations, `Solvix.Migrator` init container, design-time factory |
-| 14 | Tenant registration | Done | `POST /api/v1/tenant/register` (tenant + profile + HQ + owner, atomic) |
+| 14 | Tenant registration | Done | Tenant + profile + HQ + owner, atomic. Since the owner console: `POST /api/v1/platform/tenants` (`OWNER-CONSOLE.md`) |
 | 15 | Tenant management | Done | `GET/PUT /api/v1/tenant`, overview, members CRUD + roles |
 | 16 | Company profiles | Done | `GET/PUT /api/v1/company-profile` |
 | 17 | Branch management | Done | `/api/v1/branches` CRUD, activate/deactivate, single HQ |

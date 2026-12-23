@@ -25,6 +25,8 @@ function session(permissions: Permission[]): Session {
     mfaEnabled: false,
     mfaVerified: false,
     mfaEnrollmentRequired: false,
+    passwordChangeRequired: false,
+    subscriptionInactive: false,
   };
 }
 

@@ -8,6 +8,7 @@ using Solvix.Infrastructure.Persistence;
 using Solvix.Infrastructure.Persistence.Migrations;
 using Solvix.IntegrationTests.Fixtures;
 using Solvix.Modules.Identity.Domain;
+using Solvix.Modules.Tenancy.Application.Platform;
 using Solvix.SharedKernel.Entities;
 using Solvix.SharedKernel.Tenancy;
 
@@ -189,6 +190,7 @@ public sealed class MigrationTests(ApiFixture fixture)
         Assert.Equal("Admin,Member,Owner", await fixture.ScalarAsOwnerAsync<string>(
             "SELECT string_agg(role, ',' ORDER BY role) FROM tenant_memberships WHERE tenant_id = @t", ("t", tenantId)));
         await migrator.MigrateAsync();
+        await AssertPlatformOwnerIsRestoredAsync();
     }
 
     private async Task AssertSystemRolesMatchCatalogAsync(Guid tenantId)
@@ -239,6 +241,15 @@ public sealed class MigrationTests(ApiFixture fixture)
 
         await migrator.MigrateAsync();
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
+        await AssertPlatformOwnerIsRestoredAsync();
+    }
+
+    /// <summary>Upgrading a database without an owner account ends with a working owner console.</summary>
+    private async Task AssertPlatformOwnerIsRestoredAsync()
+    {
+        await fixture.RestorePlatformOwnerAsync();
+        using var platform = await fixture.CreatePlatformClientAsync();
+        await HttpAssert.OkAsync<PlatformSummaryDto>(await platform.GetAsync("/api/v1/platform/summary"));
     }
 
     private static IEnumerable<string> AllRlsTables() =>

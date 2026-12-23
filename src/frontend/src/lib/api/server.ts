@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { serverConfig } from "@/lib/config";
 import { cookieNames, isSessionValid } from "@/lib/auth/session";
-import { ApiError, problemFromResponse } from "./errors";
+import { ApiError, problemFromResponse, restrictedPage } from "./errors";
 
 /**
  * Server-side API client used by server components and route handlers. It
@@ -48,7 +48,10 @@ export async function serverApi<T>(path: string, options: ServerFetchOptions = {
   }
 
   if (!response.ok) {
-    throw new ApiError(response.status, await problemFromResponse(response));
+    const error = new ApiError(response.status, await problemFromResponse(response));
+    const page = restrictedPage(error);
+    if (page) redirect(page);
+    throw error;
   }
 
   if (response.status === 204) {

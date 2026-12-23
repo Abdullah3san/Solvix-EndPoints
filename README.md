@@ -2,7 +2,10 @@
 
 Multi-tenant SaaS platform for endpoint management.
 
-* **Phase 01** – foundation: tenant registration and management, company profiles, branches and
+Invite-only: the platform owner creates each company and controls its subscription in the
+**owner console** (`/platform`), see [`docs/OWNER-CONSOLE.md`](docs/OWNER-CONSOLE.md).
+
+* **Phase 01** – foundation: tenant management, company profiles, branches and
   departments, a Next.js application shell, and tenant isolation enforced in the application *and*
   in PostgreSQL (Row-Level Security). See [`docs/PHASE-01-SUMMARY.md`](docs/PHASE-01-SUMMARY.md).
 * **Phase 02** – identity and access management: sign-in with server-side sessions and rotating
@@ -72,8 +75,9 @@ docker compose up --build
 | Mail      | http://localhost:8025 (Mailpit: verification, reset and invitation e-mails) |
 
 `migrator` applies EF Core migrations as the schema-owner role and exits; `api`
-only starts once it succeeded. Register a workspace at http://localhost:3000/register,
-then open the confirmation e-mail in Mailpit before signing in.
+only starts once it succeeded. Sign in to the owner console at http://localhost:3000/platform
+with `SOLVIX_OWNER_EMAIL` / `SOLVIX_OWNER_PASSWORD` from `.env`, create a company, and use the
+temporary password it shows to sign in at http://localhost:3000/login.
 
 ## Production (single VPS)
 
@@ -125,7 +129,7 @@ src/backend/
   Solvix.SharedKernel/        base entities, tenant context, exceptions, module contract
   Solvix.Infrastructure/      EF Core context, interceptors, migrations, RLS, Redis, tenant resolution
   Modules/
-    Solvix.Modules.Tenancy/      tenant entity, registration, management, tenant directory
+    Solvix.Modules.Tenancy/      tenant entity, owner console (companies), management, tenant directory
     Solvix.Modules.Identity/     users, sessions, MFA, roles & permissions, invitations, audit
     Solvix.Modules.Organization/ company profile, branches, departments
     Solvix.Modules.Software/     packages, deployments, approvals, inventory, restriction policies

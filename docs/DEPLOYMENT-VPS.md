@@ -73,7 +73,8 @@ openssl rand -hex 32
 | `POSTGRES_PASSWORD`, `SOLVIX_DB_MIGRATOR_PASSWORD`, `SOLVIX_DB_APP_PASSWORD`, `REDIS_PASSWORD` | Database passwords are applied only when the data volume is first created; changing them later needs `ALTER ROLE` |
 | `SOLVIX_JWT_SIGNING_KEY` | Can be rotated: users are signed back in silently with their refresh token |
 | `SOLVIX_IDENTITY_DATA_PROTECTION_KEY` | Encrypts MFA secrets. **Never change it and back it up outside the server**: losing it breaks every enrolled authenticator |
-| `SOLVIX_SMTP_*`, `SOLVIX_EMAIL_FROM` | Required: sign-up, password reset and invitations depend on e-mail |
+| `SOLVIX_OWNER_EMAIL`, `SOLVIX_OWNER_PASSWORD` | Your own account for the owner console, the only place where companies are created. Avoid `$` and quotes in the password. See [OWNER-CONSOLE.md](OWNER-CONSOLE.md) |
+| `SOLVIX_SMTP_*`, `SOLVIX_EMAIL_FROM` | Required: password reset and invitations depend on e-mail |
 | `SOLVIX_DEVICE_CA_PASSWORD` | Encrypts the device CA file. **Never change it**; back it up with `secrets/device-ca.pfx` |
 | `SOLVIX_COMMAND_STANDBY_PUBLIC_KEY` | Printed by `init-agent-pki.sh` (next step). Set it before enrolling any device |
 | `SOLVIX_AGENT_PORT`, `SOLVIX_SECRETS_DIR` | Defaults `8443` and `./secrets` |
@@ -107,8 +108,9 @@ docker compose -f docker-compose.prod.yml --env-file .env.production ps
 
 Later starts and updates need only the `up -d --build` line. The first start takes a few
 minutes (image builds and certificate issuance). Open
-`https://<your domain>/register`, create the first workspace and confirm the e-mail.
-That account is the workspace's Super Administrator.
+`https://<your domain>/platform`, sign in as the owner, change your password and create the
+first company. It shows a temporary password for the company's Super Administrator, who signs
+in at `https://<your domain>/login`.
 
 A shorter command for everyday use:
 

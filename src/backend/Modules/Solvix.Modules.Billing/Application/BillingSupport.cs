@@ -8,24 +8,6 @@ using Solvix.SharedKernel.Abstractions;
 using Solvix.SharedKernel.Persistence;
 using Solvix.SharedKernel.Telemetry;
 
-internal static class BillingTransactions
-{
-    /// <summary>Runs <paramref name="work"/> in one database transaction, compatible with the retrying execution strategy.</summary>
-    public static async Task<T> InTransactionAsync<T>(this ISolvixDbContext db, Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken)
-    {
-        var strategy = db.Database.CreateExecutionStrategy();
-        return await strategy.ExecuteAsync(
-            async ct =>
-            {
-                await using var transaction = await db.Database.BeginTransactionAsync(ct);
-                var result = await work(ct);
-                await transaction.CommitAsync(ct);
-                return result;
-            },
-            cancellationToken);
-    }
-}
-
 /// <summary>Creates invoices: per-tenant sequential numbers, tax from the operator-controlled rate, bill-to snapshot.</summary>
 internal sealed class InvoiceFactory(ISolvixDbContext db, IOptions<BillingOptions> options, IClock clock)
 {

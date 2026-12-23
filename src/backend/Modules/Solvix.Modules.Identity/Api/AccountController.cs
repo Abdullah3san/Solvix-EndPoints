@@ -68,12 +68,14 @@ public sealed class AccountController(IAccountService account, IMfaService mfa) 
     /// <summary>The rules the caller's next password must satisfy (strictest across their workspaces).</summary>
     [HttpGet("me/password-rules")]
     [AuthenticatedOnly]
+    [AvailableWhenRestricted(AccessRestrictions.PasswordChangeRequired | AccessRestrictions.SubscriptionInactive)]
     [ProducesResponseType<PasswordRulesDto>(StatusCodes.Status200OK)]
     public async Task<ActionResult<PasswordRulesDto>> MyPasswordRules(CancellationToken cancellationToken) =>
         Ok(await account.GetMyPasswordRulesAsync(cancellationToken));
 
     [HttpPost("change-password")]
     [AuthenticatedOnly]
+    [AvailableWhenRestricted(AccessRestrictions.PasswordChangeRequired | AccessRestrictions.SubscriptionInactive)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken cancellationToken)
@@ -84,6 +86,7 @@ public sealed class AccountController(IAccountService account, IMfaService mfa) 
 
     [HttpGet("mfa")]
     [AuthenticatedOnly]
+    [AvailableWhenRestricted(AccessRestrictions.SubscriptionInactive)]
     [ProducesResponseType<MfaStatusDto>(StatusCodes.Status200OK)]
     public async Task<ActionResult<MfaStatusDto>> MfaStatus(CancellationToken cancellationToken) =>
         Ok(await mfa.GetStatusAsync(cancellationToken));
@@ -91,6 +94,7 @@ public sealed class AccountController(IAccountService account, IMfaService mfa) 
     /// <summary>Starts authenticator enrolment. The secret in the response is shown this one time only.</summary>
     [HttpPost("mfa/totp/setup")]
     [AuthenticatedOnly]
+    [AvailableWhenRestricted(AccessRestrictions.SubscriptionInactive)]
     [ProducesResponseType<MfaSetupDto>(StatusCodes.Status200OK)]
     public async Task<ActionResult<MfaSetupDto>> BeginMfaSetup([FromBody] PasswordConfirmationRequest request, CancellationToken cancellationToken) =>
         Ok(await mfa.BeginSetupAsync(request, cancellationToken));
@@ -98,12 +102,14 @@ public sealed class AccountController(IAccountService account, IMfaService mfa) 
     /// <summary>Turns MFA on once the authenticator produces a valid code. Returns the recovery codes, once.</summary>
     [HttpPost("mfa/totp/confirm")]
     [AuthenticatedOnly]
+    [AvailableWhenRestricted(AccessRestrictions.SubscriptionInactive)]
     [ProducesResponseType<RecoveryCodesDto>(StatusCodes.Status200OK)]
     public async Task<ActionResult<RecoveryCodesDto>> ConfirmMfaSetup([FromBody] MfaConfirmRequest request, CancellationToken cancellationToken) =>
         Ok(await mfa.ConfirmSetupAsync(request, cancellationToken));
 
     [HttpPost("mfa/disable")]
     [AuthenticatedOnly]
+    [AvailableWhenRestricted(AccessRestrictions.SubscriptionInactive)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> DisableMfa([FromBody] MfaProtectedRequest request, CancellationToken cancellationToken)
     {
@@ -113,6 +119,7 @@ public sealed class AccountController(IAccountService account, IMfaService mfa) 
 
     [HttpPost("mfa/recovery-codes")]
     [AuthenticatedOnly]
+    [AvailableWhenRestricted(AccessRestrictions.SubscriptionInactive)]
     [ProducesResponseType<RecoveryCodesDto>(StatusCodes.Status200OK)]
     public async Task<ActionResult<RecoveryCodesDto>> RegenerateRecoveryCodes([FromBody] MfaProtectedRequest request, CancellationToken cancellationToken) =>
         Ok(await mfa.RegenerateRecoveryCodesAsync(request, cancellationToken));

@@ -1,5 +1,7 @@
 namespace Solvix.SharedKernel.Identity;
 
+using Solvix.SharedKernel.Authorization;
+
 /// <summary>
 /// Resolves what an authenticated caller may do in a tenant. Called once per
 /// request by the tenant resolution middleware, after the tenant scope is set,
@@ -48,22 +50,35 @@ public sealed record AccessGrant(
     IReadOnlySet<string> Permissions,
     IReadOnlyList<string> Roles,
     bool MfaVerified,
-    bool MfaEnrollmentRequired);
+    bool MfaEnrollmentRequired)
+{
+    /// <summary>What currently limits the caller to the endpoints marked <see cref="AvailableWhenRestrictedAttribute"/>.</summary>
+    public AccessRestrictions Restrictions { get; init; }
+}
 
 /// <summary>Per-request holder of the resolved <see cref="AccessGrant"/>.</summary>
 public interface IAccessContext
 {
     AccessGrant? Grant { get; }
+
+    /// <summary>True when the request was authenticated as the platform owner. Such a request never has a <see cref="Grant"/>.</summary>
+    bool IsPlatformAdmin { get; }
 }
 
 public interface IAccessContextMutator
 {
     void Set(AccessGrant grant);
+
+    void SetPlatformAdmin();
 }
 
 public sealed class AccessContext : IAccessContext, IAccessContextMutator
 {
     public AccessGrant? Grant { get; private set; }
 
+    public bool IsPlatformAdmin { get; private set; }
+
     public void Set(AccessGrant grant) => Grant = grant ?? throw new ArgumentNullException(nameof(grant));
+
+    public void SetPlatformAdmin() => IsPlatformAdmin = true;
 }

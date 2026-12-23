@@ -42,7 +42,9 @@ public sealed record CurrentUserDto(
     IReadOnlyList<string> Permissions,
     bool MfaEnabled,
     bool MfaVerified,
-    bool MfaEnrollmentRequired);
+    bool MfaEnrollmentRequired,
+    bool PasswordChangeRequired,
+    bool SubscriptionInactive);
 
 public sealed record SessionDto(
     Guid Id,

@@ -57,6 +57,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
         services.AddScoped<IAuthorizationHandler, ActiveTenantSessionHandler>();
+        services.AddScoped<IAuthorizationHandler, PlatformAdminHandler>();
 
         AddEmail(services, configuration);
 

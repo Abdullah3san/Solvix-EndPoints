@@ -26,7 +26,7 @@ Internal only: /api/v1/platform/* (operator API), /health/*, metrics (OTLP out),
   browser JavaScript.
 * **Public API routes** that must bypass the web proxy: billing webhooks and inbound e-mail (both authenticated by
   signature/secret, rate limited), and agent mutual TLS on `:8443`.
-* **Never expose** `/api/v1/platform/*`, `/health/*`, `/scalar` or `/openapi` publicly (restrict at the proxy).
+* **Never expose** the API's `/api/v1/platform/*` (the owner console reaches it through the web server), `/health/*`, `/scalar` or `/openapi` publicly (restrict at the proxy).
 * Run the API as **two database roles**: `solvix_migrator` (owns the schema, used only by the migrator) and `solvix_app`
   (runtime, `NOSUPERUSER NOBYPASSRLS`). Never give the API the superuser or migrator credentials: row-level security is the
   last line of tenant isolation and only holds for a non-bypass role.
@@ -50,9 +50,11 @@ billing/helpdesk options).
 | `ConnectionStrings__Postgres` / `__PostgresMigrator` / `__Redis` | – | runtime role / owner role / Redis with password |
 | `Solvix__Jwt__SigningKey` | – | ≥ 32 chars; rotating it signs everyone out |
 | `Solvix__Cors__AllowedOrigins__0` | – | the public web origin only |
-| `Solvix__RateLimits__AuthPerMinute` | 20 | sign-in/registration/operator attempts per client IP per minute |
+| `Solvix__RateLimits__AuthPerMinute` | 20 | sign-in/operator attempts per client IP per minute |
 | `Solvix__Billing__Provider` | `manual` | `manual` \| `stripe` |
-| `Solvix__Billing__TrialDays` / `TrialPlanCode` | 14 / `starter` | |
+| `Solvix__Platform__OwnerEmail` / `OwnerPassword` / `OwnerDisplayName` | empty | account of the owner console, created on start; without it no company can be added (`OWNER-CONSOLE.md`) |
+| `Solvix__Platform__SessionMinutes` | 60 | how long the owner stays signed in (5–480) |
+| `Solvix__Billing__TrialDays` | 14 | length of a trial when the owner sets no end date |
 | `Solvix__Billing__GracePeriodDays` | 7 | enrollment still allowed after a period ends unpaid |
 | `Solvix__Billing__RenewalLeadDays` / `InvoiceDueDays` | 14 / 14 | |
 | `Solvix__Billing__DefaultTaxRateBasisPoints` | 0 | per-tenant override via the operator API |
@@ -87,10 +89,11 @@ Phase 03 device settings (agent TLS, device CA, releases) are unchanged; see `PH
 ```bash
 curl -fsS https://app.example.com/api/proxy/v1/billing/plans -o /dev/null -w '%{http_code}\n'   # 401 without a session: proxy + API up
 curl -fsS http://api:8080/health/ready                                                           # from inside the network: DB + Redis
-# Register a workspace in the UI: it must show a 14-day Starter trial under Settings → Billing.
+# Create a company with a Starter trial at /platform, sign in with its temporary password and replace it:
+# Settings → Billing must show the trial.
 # Create an enrollment token, enroll one agent, confirm it appears in Devices and usage shows 1 / 25.
 # Helpdesk: create a ticket; create an e-mail channel and POST a test message (docs/HELPDESK.md); it must appear in Triage.
-# Billing: buy a plan; with `manual` confirm via the operator API, with `stripe` pay with a test card and confirm Active.
+# Billing: buy a plan; with `manual` confirm it in the owner console, with `stripe` pay with a test card and confirm Active.
 ```
 
 ## 5. Upgrades and rollback

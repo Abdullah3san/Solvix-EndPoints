@@ -21,9 +21,10 @@ Solvix.Api ──► Solvix.Infrastructure ──► Modules.Tenancy ──► M
 
 * **SharedKernel** – `Entity`, `TenantEntity`/`ITenantScoped`, `ITenantContext`,
   domain exceptions, `IModule`, `ISolvixDbContext`, authorization policy names.
-* **Tenancy** – `Tenant` (platform table), self-service registration (orchestrates
-  Identity + Organization provisioning in one transaction), tenant management,
-  cached `ITenantDirectory`.
+* **Tenancy** – `Tenant` (platform table), the owner console's company management
+  (creating a company orchestrates Identity + Organization + Billing provisioning in one
+  transaction; there is no self-service sign-up), tenant management, cached
+  `ITenantDirectory`. See `docs/OWNER-CONSOLE.md`.
 * **Identity** – platform-level `User` (credentials, MFA), tenant-owned memberships, roles, sessions, refresh
   tokens, invitations and security policies; sign-in, MFA, refresh rotation, password flows, RBAC administration,
   audit trail, cached `IAccessResolver`. See `docs/PHASE-02-SUMMARY.md`.
@@ -51,8 +52,14 @@ inside the tenant scope – that the session is alive, the membership and accoun
 active, and which permissions the member's roles grant now (Redis-cached for 30 s,
 invalidated on change and again after commit). Authorization then evaluates
 `[RequirePermission]` against that grant; the token carries no roles or permissions.
-Every controller action must declare `[AllowAnonymous]`, `[RequirePermission]` or
-`[AuthenticatedOnly]` or the host refuses to start.
+Every controller action must declare `[AllowAnonymous]`, `[RequirePermission]`,
+`[AuthenticatedOnly]`, `[DeviceAuthenticated]` or `[PlatformAdmin]` or the host refuses to start.
+
+Two states limit a member to the few endpoints marked `[AvailableWhenRestricted]`: a
+temporary password that was not replaced yet, and a subscription that has ended. Everything
+else answers 403, so a new endpoint is closed by default. The platform owner's token carries
+no tenant; the middleware checks the account and its credentials in the database on every
+request and lets it reach `[PlatformAdmin]` endpoints only.
 
 ## Tenant isolation – four layers
 
@@ -67,7 +74,7 @@ Platform-level tables (`tenants`, `users`, `user_tokens`, `user_password_history
 `user_recovery_codes`) are not tenant-owned. `auth_audit_events` has an optional tenant:
 RLS shows a tenant its own rows only, rows without a tenant are platform-only, and
 triggers make the table append-only. Operations that
-legitimately span tenants – registration, login, tenant switching – run inside an
+legitimately span tenants – the owner console, login, tenant switching – run inside an
 explicit `ITenantContextMutator.BeginPlatformScope()`; the connection interceptor then
 sets `app.rls_bypass = on` for those connections only, and the code must still call
 `IgnoreQueryFilters()` explicitly. This is the single, auditable escape hatch.
@@ -511,7 +518,7 @@ Details: `BILLING.md`, `HELPDESK.md`, `REPORTING.md`, `SECURITY-REVIEW.md`, `OPE
 
 ```
 Devices ──IDeviceUsageReader──► Billing        Billing ──IDeviceEntitlementProvider──► Devices (enrollment)
-Tenancy ──ISubscriptionProvisioner / ITenantProvisioningStep──► Billing, Helpdesk (registration transaction)
+Tenancy ──ISubscriptionProvisioner / ITenantProvisioningStep──► Billing, Helpdesk (company creation transaction)
 Helpdesk ──IDeviceDirectory (Devices), IMemberDirectory (Identity)
 Reporting ──reads Devices + Helpdesk entities (read-only, deliberate)
 ```

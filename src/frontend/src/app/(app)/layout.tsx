@@ -25,6 +25,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     // or the route gate would see an unexpired token and send the browser straight back here.
     redirect("/api/auth/session-ended");
   }
+  if (session.passwordChangeRequired) redirect("/change-password");
 
   return (
     <SessionProvider session={session}>
@@ -37,6 +38,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 <Link href="/account/security" className="font-medium text-primary hover:underline">
                   Set up MFA now
                 </Link>
+              </Alert>
+            ) : null}
+            {session.subscriptionInactive ? (
+              <Alert tone="error" title="Your subscription has ended" className="mb-6">
+                Your data is kept and enrolled devices stay enrolled. Until the subscription is renewed, only{" "}
+                <Link href="/settings/billing" className="font-medium text-primary hover:underline">
+                  Billing
+                </Link>{" "}
+                and your own account can be opened.
               </Alert>
             ) : null}
             {children}

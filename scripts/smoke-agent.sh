@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end smoke test of the agent PACKAGE flow against a running Solvix API.
 #
-# Registers a throw-away workspace with two stores, creates one enrollment token per store, then does what an
+# Creates a throw-away company with two stores (as the platform owner), creates one enrollment token per store, then does what an
 # administrator does: downloads the agent package (zip) for each token, extracts it, and runs the agent from the
 # extracted folder. The server URL and token come from the package's enrollment.json -- nothing is pasted.
 # Verifies each device lands in the right branch/department and that tokens are single-purpose.
@@ -13,19 +13,26 @@
 #
 #   scripts/smoke-agent.sh <api-base>
 #   scripts/smoke-agent.sh http://localhost:8080
+#
+# Signs in with SOLVIX_OWNER_EMAIL / SOLVIX_OWNER_PASSWORD (default: the development values of .env.example).
 set -euo pipefail
 API="${1:?api base url, e.g. http://localhost:8080}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 V1="$API/api/v1"
 JSON='Content-Type: application/json'
+OWNER_EMAIL="${SOLVIX_OWNER_EMAIL:-owner@solvix.local}"
+OWNER_PASSWORD="${SOLVIX_OWNER_PASSWORD:-dev-only-console-passw0rd}"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 field() { python3 -c "import sys,json;print(json.load(sys.stdin)$1)"; }
 
 slug="smoke-$RANDOM$RANDOM"
-echo "== registering workspace $slug"
-JWT="$(curl -fsS -X POST "$V1/tenant/register" -H "$JSON" \
-  -d "{\"companyName\":\"Smoke Retail\",\"slug\":\"$slug\",\"ownerEmail\":\"owner@$slug.test\",\"ownerDisplayName\":\"Owner\",\"ownerPassword\":\"Passw0rd!Secure\"}" | field '["auth"]["accessToken"]')"
+echo "== creating company $slug"
+OWNER="$(curl -fsS -X POST "$V1/platform/auth/login" -H "$JSON" -d "{\"email\":\"$OWNER_EMAIL\",\"password\":\"$OWNER_PASSWORD\"}" | field '["session"]["accessToken"]')"
+TEMPORARY="$(curl -fsS -X POST "$V1/platform/tenants" -H "Authorization: Bearer $OWNER" -H "$JSON" \
+  -d "{\"companyName\":\"Smoke Retail\",\"slug\":\"$slug\",\"ownerEmail\":\"owner@$slug.test\",\"ownerDisplayName\":\"Owner\",\"subscription\":{\"planCode\":\"starter\",\"isTrial\":true,\"interval\":\"Monthly\"}}" | field '["temporaryPassword"]')"
+JWT="$(curl -fsS -X POST "$V1/auth/login" -H "$JSON" -d "{\"email\":\"owner@$slug.test\",\"password\":\"$TEMPORARY\",\"tenantSlug\":\"$slug\"}" | field '["session"]["accessToken"]')"
+curl -fsS -X POST "$V1/auth/change-password" -H "Authorization: Bearer $JWT" -H "$JSON" -d "{\"currentPassword\":\"$TEMPORARY\",\"newPassword\":\"Passw0rd!Secure\"}"
 post() { curl -fsS -X POST "$V1/$1" -H "Authorization: Bearer $JWT" -H "$JSON" -d "$2"; }
 get() { curl -fsS "$V1/$1" -H "Authorization: Bearer $JWT"; }
 

@@ -97,3 +97,25 @@ internal sealed class ActiveTenantSessionHandler(IAccessContext access) : Author
         return Task.CompletedTask;
     }
 }
+
+/// <summary>
+/// Requirement of the owner console policy: the middleware must have confirmed, for
+/// this request, that the token belongs to a current platform owner.
+/// </summary>
+public sealed class PlatformAdminRequirement : IAuthorizationRequirement
+{
+}
+
+internal sealed class PlatformAdminHandler(IAccessContext access) : AuthorizationHandler<PlatformAdminRequirement>
+{
+    protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, PlatformAdminRequirement requirement)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (access.IsPlatformAdmin)
+        {
+            context.Succeed(requirement);
+        }
+
+        return Task.CompletedTask;
+    }
+}

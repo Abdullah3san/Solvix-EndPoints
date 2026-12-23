@@ -6099,6 +6099,10 @@ namespace Solvix.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_auth_audit_events");
 
+                    b.HasIndex("OccurredAtUtc")
+                        .HasDatabaseName("ix_auth_audit_events_platform")
+                        .HasFilter("event_type LIKE 'platform.%'");
+
                     b.HasIndex("TenantId", "OccurredAtUtc")
                         .HasDatabaseName("ix_auth_audit_events_tenant_id_occurred_at_utc");
 
@@ -6481,6 +6485,10 @@ namespace Solvix.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
 
+                    b.Property<bool>("IsPlatformAdmin")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_platform_admin");
+
                     b.Property<DateTimeOffset?>("LastLoginAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_login_at_utc");
@@ -6514,6 +6522,10 @@ namespace Solvix.Infrastructure.Persistence.Migrations
                         .HasMaxLength(512)
                         .HasColumnType("character varying(512)")
                         .HasColumnName("mfa_secret");
+
+                    b.Property<bool>("MustChangePassword")
+                        .HasColumnType("boolean")
+                        .HasColumnName("must_change_password");
 
                     b.Property<string>("NormalizedEmail")
                         .IsRequired()

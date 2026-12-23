@@ -30,7 +30,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         )}
       >
         <div className="flex h-16 items-center justify-between px-5">
-          <Link href="/dashboard" className="rounded-md" aria-label="Solvix home">
+          <Link href={session.subscriptionInactive ? "/settings/billing" : "/dashboard"} className="rounded-md" aria-label="Solvix home">
             <SolvixWordmark />
           </Link>
           <button type="button" onClick={onClose} className="rounded-md p-1 text-sidebar-muted hover:text-sidebar-foreground lg:hidden" aria-label="Close navigation">
@@ -45,7 +45,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
 
         <nav className="flex-1 overflow-y-auto px-3 pb-4">
           {navigation
-            .map((section) => ({ ...section, items: section.items.filter((item) => hasPermission(session, item.permission)) }))
+            .map((section) => ({ ...section, items: section.items.filter((item) => hasPermission(session, item.permission) && (item.whenSubscriptionEnded || !session.subscriptionInactive)) }))
             .filter((section) => section.items.length > 0)
             .map((section, index) => (
             <div key={section.title ?? index} className="mb-4">

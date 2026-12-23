@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Solvix.Modules.Identity.Domain;
 using Solvix.SharedKernel.Abstractions;
+using Solvix.SharedKernel.Authorization;
 using Solvix.SharedKernel.Identity;
 using Solvix.SharedKernel.Persistence;
 
@@ -17,6 +18,9 @@ using Solvix.SharedKernel.Persistence;
 public interface IAccessCache
 {
     Task InvalidateUserAsync(Guid tenantId, Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>The same in every tenant the user belongs to, for changes to the account itself. Requires platform scope.</summary>
+    Task InvalidateUserEverywhereAsync(Guid userId, CancellationToken cancellationToken);
 
     Task InvalidateSessionAsync(Guid tenantId, Guid sessionId, CancellationToken cancellationToken);
 
@@ -85,7 +89,10 @@ internal sealed class AccessResolver(ISolvixDbContext db, IDistributedCache cach
                 access.Permissions.ToHashSet(StringComparer.Ordinal),
                 access.Roles,
                 session.MfaVerified,
-                mfaEnrollmentRequired));
+                mfaEnrollmentRequired)
+            {
+                Restrictions = access.MustChangePassword ? AccessRestrictions.PasswordChangeRequired : AccessRestrictions.None,
+            });
     }
 
     public async Task<IReadOnlySet<string>> ResolveMemberPermissionsAsync(Guid tenantId, Guid userId, CancellationToken cancellationToken)
@@ -122,6 +129,19 @@ internal sealed class AccessResolver(ISolvixDbContext db, IDistributedCache cach
 
     public Task InvalidateUserAsync(Guid tenantId, Guid userId, CancellationToken cancellationToken) =>
         InvalidateAsync(AccessKey(tenantId, userId), cancellationToken);
+
+    public async Task InvalidateUserEverywhereAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var tenantIds = await db.Set<TenantMembership>()
+            .IgnoreQueryFilters()
+            .Where(m => m.UserId == userId)
+            .Select(m => m.TenantId)
+            .ToListAsync(cancellationToken);
+        foreach (var tenantId in tenantIds)
+        {
+            await InvalidateUserAsync(tenantId, userId, cancellationToken);
+        }
+    }
 
     public Task InvalidateSessionAsync(Guid tenantId, Guid sessionId, CancellationToken cancellationToken) =>
         InvalidateAsync(SessionKey(tenantId, sessionId), cancellationToken);
@@ -171,7 +191,7 @@ internal sealed class AccessResolver(ISolvixDbContext db, IDistributedCache cach
         var membership = await db.Set<TenantMembership>()
             .AsNoTracking()
             .Where(m => m.TenantId == tenantId && m.UserId == userId)
-            .Select(m => new { m.Id, m.IsActive, UserActive = m.User!.IsActive })
+            .Select(m => new { m.Id, m.IsActive, UserActive = m.User!.IsActive, m.User.MustChangePassword })
             .FirstOrDefaultAsync(cancellationToken);
         if (membership is null)
         {
@@ -188,6 +208,7 @@ internal sealed class AccessResolver(ISolvixDbContext db, IDistributedCache cach
             membership.Id,
             membership.IsActive,
             membership.UserActive,
+            membership.MustChangePassword,
             [.. roles.Select(r => r.Name).Order(StringComparer.Ordinal)],
             [.. roles.SelectMany(r => r.Permissions).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)]);
         await SetAsync(key, snapshot, AccessTtl, cancellationToken);
@@ -210,5 +231,5 @@ internal sealed class AccessResolver(ISolvixDbContext db, IDistributedCache cach
 
     private sealed record SessionSnapshot(Guid UserId, DateTimeOffset ExpiresAtUtc, DateTimeOffset IdleExpiresAtUtc, DateTimeOffset? RevokedAtUtc, bool MfaVerified);
 
-    private sealed record AccessSnapshot(Guid MembershipId, bool MembershipActive, bool UserActive, string[] Roles, string[] Permissions);
+    private sealed record AccessSnapshot(Guid MembershipId, bool MembershipActive, bool UserActive, bool MustChangePassword, string[] Roles, string[] Permissions);
 }

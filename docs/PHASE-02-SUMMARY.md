@@ -5,7 +5,7 @@
 | # | Requirement | Status | Where |
 |---|-------------|--------|-------|
 | 1 | Login and logout | Done | `POST /auth/login`, `/auth/mfa/verify`, `/auth/logout`; logout revokes the session on the server |
-| 2 | User registration | Done | `POST /tenant/register` (workspace + owner); invited users register by accepting an invitation |
+| 2 | User registration | Done | Invited users register by accepting an invitation. Public sign-up was later replaced by the owner console (`OWNER-CONSOLE.md`) |
 | 3 | E-mail verification | Done | Sign-in refused until confirmed; `/auth/verify-email`, `/auth/resend-verification` |
 | 4 | Password reset | Done | `/auth/forgot-password`, `/auth/reset-password`; single-use, 60 min, signs out everywhere |
 | 5 | Multi-factor authentication | Done | TOTP (RFC 6238) + 10 one-time recovery codes; per-tenant "require MFA" |
@@ -93,7 +93,7 @@ satisfy the **strictest** policy of all their workspaces.
 * **MFA challenge** – 5 min, 5 wrong codes kills it; each TOTP time step is claimed atomically and never accepted
   twice (replay of a shoulder-surfed code fails).
 * **Rate limiting** (ASP.NET Core, sliding window per client IP): credential checks 10/min, e-mail-sending 5/15 min,
-  refresh/logout 120/min, registration 20/10 min; `429` with `Retry-After`. Configurable under
+  refresh/logout 120/min; `429` with `Retry-After`. Configurable under
   `Solvix:RateLimiting`. `X-Forwarded-For` is honoured only from configured `Solvix:Network:TrustedProxies`.
 * **No account enumeration** – unknown address, wrong password, locked and disabled accounts return the identical
   `401 invalid_credentials` after the same PBKDF2 work; forgot-password and resend-verification always answer `202`
@@ -127,7 +127,6 @@ satisfy the **strictest** policy of all their workspaces.
 
 | Method & path | Access |
 |---------------|--------|
-| `POST tenant/register` · `GET tenant/slug-availability` | anonymous, rate-limited |
 | `POST auth/login` · `auth/mfa/verify` · `auth/refresh` · `auth/logout` | anonymous, rate-limited |
 | `POST auth/verify-email` · `auth/resend-verification` · `auth/forgot-password` · `auth/reset-password` | anonymous, rate-limited |
 | `GET auth/password-rules` | anonymous |

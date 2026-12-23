@@ -6,6 +6,23 @@ releases begin.
 
 ## [Unreleased]
 
+### Added
+- Owner console (`/platform`): the platform owner creates companies, sets, extends and ends their
+  subscriptions, records payments, suspends companies, resets passwords and sees an audit log.
+  Configure it with `SOLVIX_OWNER_EMAIL` and `SOLVIX_OWNER_PASSWORD`. See `docs/OWNER-CONSOLE.md`.
+- Temporary passwords have to be replaced at the first sign-in.
+
+### Changed
+- **A company whose subscription has ended can only open Billing and its own account pages.** Before,
+  it could use everything except adding devices. Enrolled devices keep reporting.
+
+### Removed
+- Public sign-up (`/register`, `POST /api/v1/tenant/register`) and `Billing:TrialPlanCode`.
+
+### Fixed
+- The recovery drill did not start since Phase 02, and restore verification reported a false failure for
+  append-only tables.
+
 ### Documentation
 - Added `docs/ARCHITECTURE-CONFORMANCE.md`: Phase 02 alignment gaps (RLS bypass
   removal, MSP tenancy, ES256 tokens, scoped roles, audit module, command permissions,

@@ -107,14 +107,10 @@ export interface CurrentUserDto {
   mfaEnabled: boolean;
   mfaVerified: boolean;
   mfaEnrollmentRequired: boolean;
-}
-
-export interface RegisterTenantResponse {
-  tenantId: string;
-  slug: string;
-  name: string;
-  emailVerificationRequired: boolean;
-  session: AuthResponse | null;
+  /** Signed in with a temporary password: nothing works until it is replaced. */
+  passwordChangeRequired: boolean;
+  /** The company's subscription has ended: only billing and the user's own account work. */
+  subscriptionInactive: boolean;
 }
 
 export interface PasswordRulesDto {

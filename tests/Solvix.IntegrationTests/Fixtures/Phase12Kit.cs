@@ -2,6 +2,7 @@ namespace Solvix.IntegrationTests.Fixtures;
 
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Solvix.Agent.Contracts;
 using Solvix.Modules.Billing.Application;
 using Solvix.Modules.Billing.Domain;
@@ -51,6 +52,20 @@ public static class Phase12Kit
             new OperatorConfigureSubscriptionRequest("enterprise", BillingInterval.Monthly, limit, 0, DateTimeOffset.UtcNow.AddDays(30)),
             ApiFixture.Json);
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+    }
+
+    /// <summary>Rewrites subscription columns directly, for states only time can bring about, and drops the API's cached copy.</summary>
+    public static async Task SetSubscriptionAsync(this ApiFixture fixture, string assignments, params Guid[] tenantIds)
+    {
+        ArgumentNullException.ThrowIfNull(fixture);
+        ArgumentNullException.ThrowIfNull(tenantIds);
+        Assert.Equal(tenantIds.Length, await fixture.ExecuteAsOwnerAsync($"UPDATE subscriptions SET {assignments} WHERE tenant_id = ANY(@ids)", ("ids", tenantIds)));
+        await using var scope = fixture.Factory.Services.CreateAsyncScope();
+        var cache = scope.ServiceProvider.GetRequiredService<ISubscriptionAccessCache>();
+        foreach (var tenantId in tenantIds)
+        {
+            await cache.InvalidateAsync(tenantId, CancellationToken.None);
+        }
     }
 
     public static async Task<EnrolledDevice> EnrollNewDeviceAsync(this ApiFixture fixture, TenantSession tenant, string? hostname = null)

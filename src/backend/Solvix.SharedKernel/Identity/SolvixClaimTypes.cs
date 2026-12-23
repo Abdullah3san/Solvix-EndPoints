@@ -22,4 +22,10 @@ public static class SolvixClaimTypes
 
     /// <summary>Authentication methods used for the session ("pwd", "mfa").</summary>
     public const string AuthenticationMethod = "amr";
+
+    /// <summary>
+    /// Present only in tokens of the platform owner; the value is a stamp of the
+    /// credentials it was issued for, so changing the password ends older tokens.
+    /// </summary>
+    public const string PlatformAdmin = "padm";
 }

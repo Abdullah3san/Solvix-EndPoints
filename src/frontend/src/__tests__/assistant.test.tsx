@@ -30,6 +30,8 @@ function sessionFor(role: "Member" | "Admin" | "Owner"): Session {
     mfaEnabled: false,
     mfaVerified: false,
     mfaEnrollmentRequired: false,
+    passwordChangeRequired: false,
+    subscriptionInactive: false,
   };
 }
 

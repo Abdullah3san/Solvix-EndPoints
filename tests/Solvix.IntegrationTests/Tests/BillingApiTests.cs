@@ -143,10 +143,12 @@ public sealed class BillingApiTests(ApiFixture fixture)
     public async Task A_lapsed_subscription_blocks_new_devices_even_if_no_job_has_run()
     {
         var tenant = await fixture.RegisterTenantAsync();
-        // Simulate an expired trial directly in the database; the worker is disabled in tests.
-        await fixture.ExecutePlatformSqlAsync("UPDATE subscriptions SET trial_ends_at_utc = now() - interval '1 day', current_period_end_utc = now() - interval '1 day' WHERE tenant_id = @t", ("t", tenant.TenantId));
+        var token = await fixture.CreateTokenAsync(tenant);
 
-        var denied = await fixture.PostEnrollAsync(await fixture.CreateTokenAsync(tenant), System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256), DeviceTestKit.Identity());
+        // Simulate an expired trial directly in the database; the worker is disabled in tests.
+        await fixture.SetSubscriptionAsync("trial_ends_at_utc = now() - interval '1 day', current_period_end_utc = now() - interval '1 day'", tenant.TenantId);
+
+        var denied = await fixture.PostEnrollAsync(token, System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256), DeviceTestKit.Identity());
         await HttpAssert.ProblemAsync(denied, HttpStatusCode.PaymentRequired, "subscription_expired");
 
         using var client = fixture.CreateClient(tenant.Token);
@@ -160,7 +162,7 @@ public sealed class BillingApiTests(ApiFixture fixture)
     {
         var tenant = await fixture.RegisterTenantAsync();
         var device = await fixture.EnrollNewDeviceAsync(tenant);
-        await fixture.ExecutePlatformSqlAsync("UPDATE subscriptions SET status = 'Expired' WHERE tenant_id = @t", ("t", tenant.TenantId));
+        await fixture.SetSubscriptionAsync("status = 'Expired'", tenant.TenantId);
         using var agent = fixture.CreateDeviceClient(device.Certificate);
         Assert.Equal(HttpStatusCode.OK, (await agent.HeartbeatAsync()).StatusCode);
     }
@@ -169,9 +171,10 @@ public sealed class BillingApiTests(ApiFixture fixture)
     public async Task Suspension_blocks_enrollment_and_reactivation_restores_it()
     {
         var tenant = await fixture.RegisterTenantAsync();
+        var token = await fixture.CreateTokenAsync(tenant);
         using var op = fixture.OperatorClient();
         Assert.Equal(HttpStatusCode.NoContent, (await op.PostAsJsonAsync($"/api/v1/platform/billing/tenants/{tenant.TenantId}/suspend", new OperatorSuspendRequest("chargeback"), ApiFixture.Json)).StatusCode);
-        var denied = await fixture.PostEnrollAsync(await fixture.CreateTokenAsync(tenant), System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256), DeviceTestKit.Identity());
+        var denied = await fixture.PostEnrollAsync(token, System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256), DeviceTestKit.Identity());
         await HttpAssert.ProblemAsync(denied, HttpStatusCode.PaymentRequired, "subscription_suspended");
 
         Assert.Equal(HttpStatusCode.NoContent, (await op.PostAsync($"/api/v1/platform/billing/tenants/{tenant.TenantId}/reactivate", null)).StatusCode);

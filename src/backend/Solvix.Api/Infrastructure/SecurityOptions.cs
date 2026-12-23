@@ -17,9 +17,6 @@ public sealed class RateLimitingOptions
 
     /// <summary>Token refresh and sign-out, per client address.</summary>
     public RateLimitRule Refresh { get; set; } = new() { PermitLimit = 120, WindowSeconds = 60 };
-
-    /// <summary>Workspace sign-up, per client address.</summary>
-    public RateLimitRule Registration { get; set; } = new() { PermitLimit = 20, WindowSeconds = 600 };
 }
 
 public sealed class RateLimitRule

@@ -32,6 +32,7 @@ using Solvix.Infrastructure.Tenancy;
 using Solvix.Modules.Devices.Configuration;
 using Solvix.Modules.Devices.Monitoring;
 using Solvix.Modules.Devices.Security;
+using Solvix.Modules.Identity.Application.Platform;
 using Solvix.Modules.Identity.Configuration;
 using Solvix.SharedKernel.Identity;
 using Solvix.SharedKernel.Telemetry;
@@ -199,7 +200,11 @@ try
             .AddAuthenticationSchemes(DeviceAuthenticationDefaults.Scheme)
             .RequireAuthenticatedUser()
             .RequireClaim(SolvixClaimTypes.DeviceId)
-            .RequireClaim(SolvixClaimTypes.TenantId));
+            .RequireClaim(SolvixClaimTypes.TenantId))
+        .AddPolicy(Policies.PlatformAdmin, p => p
+            .RequireAuthenticatedUser()
+            .RequireClaim(SolvixClaimTypes.PlatformAdmin)
+            .AddRequirements(new PlatformAdminRequirement()));
     builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, ProblemDetailsAuthorizationResultHandler>();
 
     // ---------------------------------------------------------- rate limiting
@@ -217,7 +222,6 @@ try
             {
                 RateLimitPolicies.Email => limits.Email.WindowSeconds,
                 RateLimitPolicies.Refresh => limits.Refresh.WindowSeconds,
-                RateLimitPolicies.Registration => limits.Registration.WindowSeconds,
                 _ => limits.Credentials.WindowSeconds,
             };
             var seconds = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter)
@@ -243,7 +247,6 @@ try
         AddClientPolicy(options, RateLimitPolicies.Credentials, o => o.Credentials);
         AddClientPolicy(options, RateLimitPolicies.Email, o => o.Email);
         AddClientPolicy(options, RateLimitPolicies.Refresh, o => o.Refresh);
-        AddClientPolicy(options, RateLimitPolicies.Registration, o => o.Registration);
 
         // Endpoint security agents (Phase 10) authenticate with a device key, so they are limited
         // by remote address before any key is checked.
@@ -322,7 +325,7 @@ try
     }
 
     // Module-specific rate-limit policies (agent enrollment, billing webhooks, inbound e-mail) are registered by
-    // their modules; sign-in and registration use the Phase 02 policies configured above.
+    // their modules; sign-in uses the Phase 02 policies configured above.
 
     // -------------------------------------------------------------- telemetry
     // Metrics and traces are exported over OTLP when OTEL_EXPORTER_OTLP_ENDPOINT (or Solvix:Telemetry:OtlpEndpoint)
@@ -364,6 +367,9 @@ try
     {
         await MigrateAsync(app);
     }
+
+    // The account that opens the owner console, from Solvix:Platform (no-op when it is not configured).
+    await PlatformOwnerBootstrapper.EnsureAsync(app.Services, CancellationToken.None);
 
     // -------------------------------------------------------------- pipeline
     if (network.TrustedProxies.Length > 0)

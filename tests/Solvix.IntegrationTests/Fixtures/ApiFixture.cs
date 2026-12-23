@@ -6,11 +6,14 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Npgsql;
+using Solvix.Modules.Billing.Application;
+using Solvix.Modules.Billing.Domain;
 using Solvix.Modules.Identity.Application.Account;
 using Solvix.Modules.Identity.Application.Auth;
 using Solvix.Modules.Identity.Application.Invitations;
+using Solvix.Modules.Identity.Application.Platform;
 using Solvix.Modules.Identity.Application.Roles;
-using Solvix.Modules.Tenancy.Application.Registration;
+using Solvix.Modules.Tenancy.Application.Platform;
 
 /// <summary>Shared, sequentially-used API + database for the whole integration run.</summary>
 public sealed class ApiFixture : IAsyncLifetime
@@ -22,8 +25,17 @@ public sealed class ApiFixture : IAsyncLifetime
         Converters = { new JsonStringEnumConverter() },
     };
 
+    /// <summary>The terms most test companies start with: a standard trial of the smallest plan.</summary>
+    public static readonly SubscriptionTerms TrialTerms = new("starter", IsTrial: true, BillingInterval.Monthly, null, null, null);
+
+    private Lazy<Task<string>> _platformToken;
     private PostgresTestDatabase? _database;
     private int _counter;
+
+    public ApiFixture()
+    {
+        _platformToken = NewPlatformToken();
+    }
 
     public SolvixApiFactory Factory { get; private set; } = null!;
 
@@ -68,35 +80,81 @@ public sealed class ApiFixture : IAsyncLifetime
     public string NewEmail(string prefix = "user") => $"{prefix}-{Interlocked.Increment(ref _counter)}-{Guid.NewGuid():N}"[..28] + "@example.test";
 
     /// <summary>
-    /// Registers a brand-new tenant the way a person would: sign up, open the
-    /// confirmation e-mail, confirm, sign in. Returns the owner's session.
+    /// Client signed in to the owner console. The token is shared by the whole run, so tests that change or lock
+    /// the owner's account use their own (<see cref="CreatePlatformOwnerAsync"/>).
     /// </summary>
-    public async Task<TenantSession> RegisterTenantAsync(string? name = null, string password = DefaultPassword)
+    public async Task<HttpClient> CreatePlatformClientAsync() => CreateClient(await _platformToken.Value);
+
+    /// <summary>
+    /// Brings the owner account back the way the API does when it starts, for tests that roll the schema of the
+    /// shared database back and so lose it.
+    /// </summary>
+    public async Task RestorePlatformOwnerAsync()
     {
-        var pending = await RegisterUnverifiedTenantAsync(name, password);
-        await VerifyEmailAsync(pending.OwnerEmail);
-        var auth = await LoginAsync(pending.OwnerEmail, password, pending.Slug);
-        return pending with { Auth = auth };
+        await PlatformOwnerBootstrapper.EnsureAsync(Factory.Services, CancellationToken.None);
+        _platformToken = NewPlatformToken();
     }
 
-    /// <summary>Signs up without confirming the owner's e-mail address.</summary>
-    public async Task<TenantSession> RegisterUnverifiedTenantAsync(string? name = null, string password = DefaultPassword)
+    private Lazy<Task<string>> NewPlatformToken() =>
+        new(() => PlatformLoginAsync(SolvixApiFactory.PlatformOwnerEmail, SolvixApiFactory.PlatformOwnerPassword));
+
+    public async Task<string> PlatformLoginAsync(string email, string password)
+    {
+        using var client = CreateClient();
+        var login = await HttpAssert.OkAsync<PlatformLoginResponse>(
+            await client.PostAsJsonAsync("/api/v1/platform/auth/login", new PlatformLoginRequest(email, password), Json));
+        Assert.False(login.MfaRequired);
+        return login.Session!.AccessToken;
+    }
+
+    /// <summary>A second platform owner, for tests that need to change the account. Only configuration can make one, so this arranges it in the database.</summary>
+    public async Task<TenantSession> CreatePlatformOwnerAsync()
+    {
+        var account = await RegisterTenantAsync();
+        Assert.Equal(1, await ExecuteAsOwnerAsync("UPDATE users SET is_platform_admin = true WHERE id = @id", ("id", account.OwnerUserId)));
+        return account;
+    }
+
+    /// <summary>The platform owner adds a company; nobody has signed in to it yet.</summary>
+    public async Task<CreateCompanyResponse> CreateCompanyAsync(string? name = null, SubscriptionTerms? terms = null)
     {
         var n = Interlocked.Increment(ref _counter);
         var slug = $"t{n}-{Guid.NewGuid():N}"[..20];
-        name ??= $"Tenant {n}";
-        var email = $"owner-{slug}@example.test";
-        using var client = CreateClient();
-        var response = await client.PostAsJsonAsync(
-            "/api/v1/tenant/register",
-            new RegisterTenantRequest(name, slug, email, "Owner " + n, password),
+        using var platform = await CreatePlatformClientAsync();
+        var response = await platform.PostAsJsonAsync(
+            "/api/v1/platform/tenants",
+            new CreateCompanyRequest(name ?? $"Tenant {n}", slug, $"owner-{slug}@example.test", "Owner " + n, terms ?? TrialTerms),
             Json);
-        var body = await response.Content.ReadAsStringAsync();
-        Assert.True(response.StatusCode == HttpStatusCode.Created, $"Registration failed: {response.StatusCode} {body}");
-        var result = JsonSerializer.Deserialize<RegisterTenantResponse>(body, Json)!;
-        Assert.True(result.EmailVerificationRequired);
-        Assert.Null(result.Session);
-        return new TenantSession(result.TenantId, result.Slug, result.Name, email, password, null!);
+        return await HttpAssert.OkAsync<CreateCompanyResponse>(response, HttpStatusCode.Created);
+    }
+
+    /// <summary>
+    /// Adds a brand-new tenant the way it really happens: the platform owner creates the
+    /// company, its administrator signs in with the temporary password and replaces it.
+    /// Returns the administrator's session.
+    /// </summary>
+    public async Task<TenantSession> RegisterTenantAsync(string? name = null, string password = DefaultPassword)
+    {
+        var created = await CreateCompanyAsync(name);
+        var auth = await LoginAsync(created.OwnerEmail, created.TemporaryPassword, created.Company.Slug);
+        using var client = CreateClient(auth.AccessToken);
+        var changed = await client.PostAsJsonAsync("/api/v1/auth/change-password", new ChangePasswordRequest(created.TemporaryPassword, password), Json);
+        Assert.True(changed.StatusCode == HttpStatusCode.NoContent, $"Changing the temporary password failed: {changed.StatusCode} {await changed.Content.ReadAsStringAsync()}");
+        return new TenantSession(created.Company.Id, created.Company.Slug, created.Company.Name, created.OwnerEmail, password, auth);
+    }
+
+    /// <summary>
+    /// A tenant whose administrator still has to confirm the e-mail address (accounts made before
+    /// companies were created by the platform owner can be in this state), with the confirmation e-mail sent.
+    /// </summary>
+    public async Task<TenantSession> RegisterUnverifiedTenantAsync()
+    {
+        var tenant = await RegisterTenantAsync();
+        Assert.Equal(1, await ExecuteAsOwnerAsync("UPDATE users SET email_verified_at_utc = NULL WHERE id = @id", ("id", tenant.OwnerUserId)));
+        using var client = CreateClient();
+        var response = await client.PostAsJsonAsync("/api/v1/auth/resend-verification", new EmailRequest(tenant.OwnerEmail), Json);
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        return tenant;
     }
 
     public async Task VerifyEmailAsync(string email)

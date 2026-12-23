@@ -5,6 +5,11 @@
 migrator and the real API. **Result: PASSED.** The first run of the drill *failed* at its last application check and found
 a real defect (see "What the drill found"); it was fixed, a regression test added, and the drill re-run to the result below.
 
+**Repeated:** 2026-12-23 on the full product (35 migrations, 126 tables, 117 of them per company). **Result: PASSED**, backup
+0.8 s, restore and verification 2.5 s on this small data set. Two problems were fixed to get there: the drill had not started
+since Phase 02 made more settings mandatory, and `verify-restore.sh` reported the append-only `security_audit` table as
+unprotected because its policies have other names. It now checks what every policy does instead of its name.
+
 ## What was exercised
 
 | # | Step | Proves |

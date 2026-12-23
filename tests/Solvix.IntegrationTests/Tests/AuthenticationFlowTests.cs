@@ -8,12 +8,12 @@ using Solvix.Modules.Identity.Application.Auth;
 using Solvix.Modules.Identity.Application.Users;
 using Solvix.Modules.Identity.Domain;
 
-/// <summary>Registration, e-mail verification, sign-in, refresh, sign-out, password reset and sessions.</summary>
+/// <summary>E-mail verification, sign-in, refresh, sign-out, password reset and sessions.</summary>
 [Collection(ApiCollection.Name)]
 public sealed class AuthenticationFlowTests(ApiFixture fixture)
 {
     [Fact]
-    public async Task Registration_requires_email_verification_before_sign_in()
+    public async Task An_unverified_address_must_be_confirmed_before_sign_in()
     {
         var pending = await fixture.RegisterUnverifiedTenantAsync();
 

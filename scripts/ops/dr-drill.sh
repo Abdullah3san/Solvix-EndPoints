@@ -28,6 +28,9 @@ API_PID=""
 MIGRATOR_PW="${SOLVIX_DB_MIGRATOR_PASSWORD:-solvix_migrator_dev}"
 APP_PW="${SOLVIX_DB_APP_PASSWORD:-solvix_app_dev}"
 export SOLVIX_DB_APP_USER="${SOLVIX_DB_APP_USER:-solvix_app}" SOLVIX_DB_APP_PASSWORD="$APP_PW"
+OWNER_EMAIL="platform@drill.test"
+OWNER_PASSWORD="drill-$(openssl rand -hex 12)-a1"
+MDM_KEY="$(openssl rand -base64 32)"
 HOST="${PGHOST:-localhost}"
 PG_PORT="${PGPORT:-5432}"
 
@@ -57,6 +60,10 @@ start_api() { # <db> -> exports API_PID, waits for readiness
   Solvix__Redis__InstanceName="drill-$RANDOM:" \
   Solvix__Database__MigrateOnStartup=false \
   Solvix__Jwt__SigningKey="drill-signing-key-drill-signing-key-0123456789" \
+  Solvix__Identity__DataProtectionKey="drill-data-protection-key-drill-0123456789" \
+  Solvix__Mdm__SecretEncryptionKey="$MDM_KEY" \
+  Solvix__RemoteManagement__CommandSigning__AutoGenerate=true Solvix__RemoteManagement__CommandSigning__KeyPath="$WORK/command-signing.pem" \
+  Solvix__Platform__OwnerEmail="$OWNER_EMAIL" Solvix__Platform__OwnerPassword="$OWNER_PASSWORD" \
   Solvix__Devices__CertificateAuthority__AutoGenerate=true \
   Solvix__RateLimits__AuthPerMinute=100000 \
   Solvix__Billing__Worker__Enabled=false Solvix__Helpdesk__Worker__Enabled=false Solvix__Reporting__AvailabilityWorkerEnabled=false \
@@ -98,10 +105,13 @@ start_api "$SRC"
 PNG_B64="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 echo "$PNG_B64" | base64 -d > "$WORK/pixel.png"
 declare -A TOKEN SLUG TICKET
+OWNER_TOKEN=$(api POST platform/auth/login "" "{\"email\":\"$OWNER_EMAIL\",\"password\":\"$OWNER_PASSWORD\"}" | jq -r .session.accessToken)
 for n in A B; do
   slug="drill-$(echo "$n" | tr 'A-Z' 'a-z')-$RANDOM"
-  reg=$(api POST tenant/register "" "{\"companyName\":\"Drill $n Ltd\",\"slug\":\"$slug\",\"ownerEmail\":\"owner-$slug@example.test\",\"ownerDisplayName\":\"Owner $n\",\"ownerPassword\":\"Passw0rd!Secure\"}")
-  TOKEN[$n]=$(jq -r .auth.accessToken <<< "$reg"); SLUG[$n]=$slug
+  created=$(api POST platform/tenants "$OWNER_TOKEN" "{\"companyName\":\"Drill $n Ltd\",\"slug\":\"$slug\",\"ownerEmail\":\"owner-$slug@example.test\",\"ownerDisplayName\":\"Owner $n\",\"subscription\":{\"planCode\":\"starter\",\"isTrial\":true,\"interval\":\"Monthly\"}}")
+  temporary=$(jq -r .temporaryPassword <<< "$created")
+  TOKEN[$n]=$(api POST auth/login "" "{\"email\":\"owner-$slug@example.test\",\"password\":\"$temporary\",\"tenantSlug\":\"$slug\"}" | jq -r .session.accessToken); SLUG[$n]=$slug
+  api POST auth/change-password "${TOKEN[$n]}" "{\"currentPassword\":\"$temporary\",\"newPassword\":\"Passw0rd!Secure\"}" > /dev/null
   t=$(api POST helpdesk/tickets "${TOKEN[$n]}" "{\"subject\":\"Printer $n offline\",\"description\":\"The printer of company $n is offline since the morning.\"}")
   TICKET[$n]=$(jq -r .summary.id <<< "$t")
   api POST "helpdesk/tickets/${TICKET[$n]}/comments" "${TOKEN[$n]}" '{"body":"Checked the cable.","isInternal":false}' > /dev/null
@@ -153,7 +163,7 @@ step "7. The application works on the restored data (runtime role, RLS enforced)
 start_api "$DST"
 for n in A B; do
   login=$(api POST auth/login "" "{\"email\":\"owner-${SLUG[$n]}@example.test\",\"password\":\"Passw0rd!Secure\",\"tenantSlug\":\"${SLUG[$n]}\"}")
-  TOKEN[$n]=$(jq -r .accessToken <<< "$login")
+  TOKEN[$n]=$(jq -r .session.accessToken <<< "$login")
 done
 SUBJ=$(api GET "helpdesk/tickets/${TICKET[A]}" "${TOKEN[A]}" | jq -r .summary.subject)
 [ "$SUBJ" = "Printer A offline" ] && echo "ok: ticket restored and readable after sign-in ('$SUBJ')" || { echo "FAIL: ticket subject '$SUBJ'"; exit 1; }

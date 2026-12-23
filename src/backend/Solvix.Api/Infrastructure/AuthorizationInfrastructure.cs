@@ -66,8 +66,9 @@ internal sealed partial class ProblemDetailsAuthorizationResultHandler(
 /// Refuses to start the application when a controller action does not say how
 /// it is protected. Every action must be exactly one of: anonymous
 /// (<c>[AllowAnonymous]</c>), permission-protected (<c>[RequirePermission]</c>)
-/// deliberately open to every signed-in member (<c>[AuthenticatedOnly]</c>) or
-/// reserved for enrolled device agents (<c>[DeviceAuthenticated]</c>).
+/// deliberately open to every signed-in member (<c>[AuthenticatedOnly]</c>),
+/// reserved for enrolled device agents (<c>[DeviceAuthenticated]</c>) or
+/// reserved for the platform owner (<c>[PlatformAdmin]</c>).
 /// A new endpoint therefore cannot ship unprotected, or "protected" only by
 /// being signed in, by accident.
 /// </summary>
@@ -86,7 +87,8 @@ internal sealed class ExplicitAuthorizationConvention : IApplicationModelConvent
                 var permission = attributes.OfType<RequirePermissionAttribute>().Any();
                 var authenticatedOnly = attributes.OfType<AuthenticatedOnlyAttribute>().Any();
                 var device = attributes.OfType<DeviceAuthenticatedAttribute>().Any();
-                var declarations = (anonymous ? 1 : 0) + (permission ? 1 : 0) + (authenticatedOnly ? 1 : 0) + (device ? 1 : 0);
+                var platformAdmin = attributes.OfType<PlatformAdminAttribute>().Any();
+                var declarations = (anonymous ? 1 : 0) + (permission ? 1 : 0) + (authenticatedOnly ? 1 : 0) + (device ? 1 : 0) + (platformAdmin ? 1 : 0);
                 if (declarations != 1)
                 {
                     problems.Add($"{controller.ControllerType.Name}.{action.ActionName} ({(declarations == 0 ? "no access declaration" : "conflicting access declarations")})");
@@ -97,7 +99,7 @@ internal sealed class ExplicitAuthorizationConvention : IApplicationModelConvent
         if (problems.Count > 0)
         {
             throw new InvalidOperationException(
-                "Every controller action must declare exactly one of [AllowAnonymous], [RequirePermission], [AuthenticatedOnly] or [DeviceAuthenticated]: "
+                "Every controller action must declare exactly one of [AllowAnonymous], [RequirePermission], [AuthenticatedOnly], [DeviceAuthenticated] or [PlatformAdmin]: "
                 + string.Join("; ", problems));
         }
     }

@@ -100,10 +100,11 @@ public sealed class PrivilegeEscalationTests(ApiFixture fixture)
             var permissions = endpoint.Metadata.GetOrderedMetadata<RequirePermissionAttribute>();
             var authenticatedOnly = endpoint.Metadata.GetMetadata<AuthenticatedOnlyAttribute>() is not null;
             var deviceOnly = endpoint.Metadata.GetMetadata<DeviceAuthenticatedAttribute>() is not null;
+            var platformOnly = endpoint.Metadata.GetMetadata<PlatformAdminAttribute>() is not null;
             var name = $"{string.Join(",", endpoint.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods)} {endpoint.RoutePattern.RawText}";
 
             // Exactly one declaration (the host also refuses to start otherwise).
-            Assert.True((isAnonymous ? 1 : 0) + (permissions.Count > 0 ? 1 : 0) + (authenticatedOnly ? 1 : 0) + (deviceOnly ? 1 : 0) == 1, $"{name}: ambiguous protection");
+            Assert.True((isAnonymous ? 1 : 0) + (permissions.Count > 0 ? 1 : 0) + (authenticatedOnly ? 1 : 0) + (deviceOnly ? 1 : 0) + (platformOnly ? 1 : 0) == 1, $"{name}: ambiguous protection");
             if (isAnonymous)
             {
                 // Machine protocols that authenticate the caller themselves are anonymous to ASP.NET by design:
@@ -137,6 +138,14 @@ public sealed class PrivilegeEscalationTests(ApiFixture fixture)
                 // Agent endpoints: a valid user token is not a device certificate.
                 var asUser = await limited.SendAsync(Request());
                 Assert.True(asUser.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, $"{name}: user token accepted on a device endpoint ({(int)asUser.StatusCode})");
+                continue;
+            }
+
+            if (platformOnly)
+            {
+                // The owner console: not even the highest role inside a company opens it.
+                var asAdministrator = await owner.SendAsync(Request());
+                Assert.True(asAdministrator.StatusCode == HttpStatusCode.Forbidden, $"{name}: company administrator got {(int)asAdministrator.StatusCode}");
                 continue;
             }
 

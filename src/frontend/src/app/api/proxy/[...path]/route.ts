@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { serverConfig } from "@/lib/config";
 import type { AuthResponse } from "@/lib/api/types";
-import { clearSessionCookies, clientHeaders, names, problem, refreshSession, rejectCsrf, setSessionCookies } from "@/lib/auth/bff";
+import { clearSessionCookies, clientHeaders, hasDotSegment, names, problem, refreshSession, rejectCsrf, setSessionCookies } from "@/lib/auth/bff";
 import { isSessionValid } from "@/lib/auth/session";
 
 /**
@@ -28,11 +28,13 @@ const FORWARDED_RESPONSE_HEADERS = [
 ];
 
 // Responses of these endpoints carry tokens; they are only ever called by the dedicated /api/auth routes.
-const TOKEN_ENDPOINTS = new Set(["auth/login", "auth/refresh", "auth/mfa/verify", "auth/switch-tenant", "auth/logout", "tenant/register"]);
+const TOKEN_ENDPOINTS = new Set(["auth/login", "auth/refresh", "auth/mfa/verify", "auth/switch-tenant", "auth/logout"]);
 
 async function forward(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
-  if (!path?.length || path[0] !== serverConfig.apiVersion || TOKEN_ENDPOINTS.has(path.slice(1).join("/").toLowerCase())) {
+  const endpoint = path?.slice(1).join("/").toLowerCase() ?? "";
+  // The owner console has its own proxy (/api/platform/proxy) and its own cookie.
+  if (!path?.length || path[0] !== serverConfig.apiVersion || hasDotSegment(path) || TOKEN_ENDPOINTS.has(endpoint) || endpoint.startsWith("platform/")) {
     return problem(404, "not_found", "Not found");
   }
 

@@ -6,7 +6,7 @@ import type { Permission } from "@/lib/api/types";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/organization/departments" }));
 
-function session(permissions: Permission[], mfaEnrollmentRequired = false): Session {
+function session(permissions: Permission[], mfaEnrollmentRequired = false, subscriptionInactive = false): Session {
   return {
     user: { id: "u1", email: "owner@acme.test", displayName: "Owner" },
     tenant: { id: "t1", slug: "acme", name: "Acme Corp" },
@@ -16,6 +16,8 @@ function session(permissions: Permission[], mfaEnrollmentRequired = false): Sess
     mfaEnabled: false,
     mfaVerified: false,
     mfaEnrollmentRequired,
+    passwordChangeRequired: false,
+    subscriptionInactive,
   };
 }
 
@@ -53,6 +55,13 @@ describe("sidebar", () => {
     expect(screen.queryByRole("link", { name: /^users$/i })).toBeNull();
     expect(screen.queryByRole("link", { name: /branches/i })).toBeNull();
     expect(screen.getByRole("link", { name: /my account/i })).toBeInTheDocument();
+  });
+
+  it("leaves only billing and the account when the subscription has ended", () => {
+    renderSidebar(session(["organization.view", "users.view", "billing.manage"], false, true));
+    const links = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
+    // The first one is the logo, which must not lead to a page that is closed.
+    expect(links).toEqual(["/settings/billing", "/account/security", "/settings/billing"]);
   });
 
   it("shows endpoint management and hides enrollment without devices.enroll", () => {

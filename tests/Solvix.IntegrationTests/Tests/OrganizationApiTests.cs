@@ -14,7 +14,7 @@ using Solvix.SharedKernel.Results;
 public sealed class OrganizationApiTests(ApiFixture fixture)
 {
     [Fact]
-    public async Task Registration_provisions_profile_and_headquarters()
+    public async Task A_new_company_starts_with_a_profile_and_headquarters()
     {
         var t = await fixture.RegisterTenantAsync("Acme GmbH");
         using var client = fixture.CreateClient(t.Token);
@@ -146,33 +146,5 @@ public sealed class OrganizationApiTests(ApiFixture fixture)
 
         var list = await HttpAssert.OkAsync<PagedResult<DepartmentDto>>(await client.GetAsync($"/api/v1/departments?branchId={hq.Id}"));
         Assert.Empty(list.Items);
-    }
-
-    [Fact]
-    public async Task Registration_validation_and_conflicts()
-    {
-        var existing = await fixture.RegisterTenantAsync();
-        using var client = fixture.CreateClient();
-
-        var weak = await client.PostAsJsonAsync("/api/v1/tenant/register",
-            new { companyName = "X", slug = "bad slug", ownerEmail = "not-an-email", ownerDisplayName = "", ownerPassword = "short" }, ApiFixture.Json);
-        var problem = await HttpAssert.ProblemAsync(weak, HttpStatusCode.BadRequest, "validation_failed");
-        var errors = problem.GetProperty("errors");
-        foreach (var field in new[] { "slug", "ownerEmail", "ownerDisplayName", "ownerPassword" })
-        {
-            Assert.True(errors.TryGetProperty(field, out _), $"missing error for {field}: {problem}");
-        }
-
-        var dupSlug = await client.PostAsJsonAsync("/api/v1/tenant/register",
-            new { companyName = "Y", slug = existing.Slug, ownerEmail = $"{Guid.NewGuid():N}@example.test", ownerDisplayName = "Y", ownerPassword = "Passw0rd!Secure" }, ApiFixture.Json);
-        await HttpAssert.ProblemAsync(dupSlug, HttpStatusCode.Conflict, "conflict");
-
-        var dupEmail = await client.PostAsJsonAsync("/api/v1/tenant/register",
-            new { companyName = "Z", slug = (string?)null, ownerEmail = existing.OwnerEmail, ownerDisplayName = "Z", ownerPassword = "Passw0rd!Secure" }, ApiFixture.Json);
-        await HttpAssert.ProblemAsync(dupEmail, HttpStatusCode.Conflict, "conflict");
-
-        var availability = await client.GetAsync($"/api/v1/tenant/slug-availability?slug={existing.Slug}");
-        var json = JsonDocument.Parse(await availability.Content.ReadAsStringAsync()).RootElement;
-        Assert.False(json.GetProperty("isAvailable").GetBoolean());
     }
 }

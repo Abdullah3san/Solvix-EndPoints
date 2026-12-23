@@ -30,6 +30,8 @@ const session = (role: "Owner" | "Admin" | "Member" = "Admin"): Session => {
     mfaEnabled: false,
     mfaVerified: false,
     mfaEnrollmentRequired: false,
+    passwordChangeRequired: false,
+    subscriptionInactive: false,
   };
 };
 

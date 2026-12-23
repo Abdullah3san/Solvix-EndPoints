@@ -25,6 +25,7 @@ const families = [
   { value: "account.locked", label: "Lockouts" },
   { value: "token.reuse_detected", label: "Token reuse" },
   { value: "security_policy.updated", label: "Policy changes" },
+  { value: "platform.", label: "By your Solvix provider" },
 ];
 
 export function AuditLogView({ initial }: { initial: PagedResult<AuditEventDto> }) {

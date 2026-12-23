@@ -8,9 +8,10 @@ Legend: ✅ done and verified in this repository · 🟡 implemented, **must be 
 | Item | Where | Default shipped |
 |------|-------|-----------------|
 | **Plan prices** (device limits are as specified) | `BillingSecurity` migration / `docs/BILLING.md` | **Placeholders**: $49 / $129 / $299 per month, annual = 10× |
-| Trial length and the plan trials start on | `Billing:TrialDays` / `TrialPlanCode` | 14 days, Starter |
+| Owner account of the console (creates companies, sets subscriptions) | `Platform:OwnerEmail` / `OwnerPassword`, `OWNER-CONSOLE.md` | none: no company can be added |
+| Trial length when no end date is set | `Billing:TrialDays` | 14 days |
 | Grace period after a missed payment | `Billing:GracePeriodDays` | 7 days |
-| Payment provider and account | `Billing:Provider` | `manual` (invoices + operator confirms) |
+| Payment provider and account | `Billing:Provider` | `manual` (invoices; you confirm payments in the owner console) |
 | Tax rate(s), seller legal entity/address/tax id | `Billing:DefaultTaxRateBasisPoints`, `Billing:Seller:*` | 0 %, "Solvix" |
 | Whether to enable the external AI provider (data processing) | `Helpdesk:Ai:Provider` | `none` |
 | Backup RPO (daily vs continuous WAL) and off-host destination | `OPERATIONS.md` | daily, local volume |
@@ -21,11 +22,11 @@ Legend: ✅ done and verified in this repository · 🟡 implemented, **must be 
 
 | Check | Status |
 |-------|--------|
-| Tenant isolation: RLS forced on all 33 tenant tables, runtime role `NOBYPASSRLS`, automated guard for new tables | ✅ |
+| Tenant isolation: RLS forced on all 117 tenant tables, runtime role `NOBYPASSRLS`, automated guard for new tables | ✅ |
 | Server-side device limit, fail-closed entitlement, no frontend trust | ✅ (tests) |
 | Billing data owner-only; no card data stored; webhook signature/replay/idempotency/tenant checks | ✅ (tests) |
 | Role changes effective immediately | ✅ (found and fixed, F1) |
-| Rate limiting on auth, registration, enrollment, webhooks, inbound mail, operator API | ✅ |
+| Rate limiting on auth, enrollment, webhooks, inbound mail, operator API | ✅ |
 | Security headers; hostile upload/e-mail handling; ReDoS bounds | ✅ |
 | Dependency vulnerabilities (NuGet, npm prod) | ✅ 0 findings today; CI re-checks every change |
 | Secrets: none in repo; prod compose refuses dev defaults | ✅ / 🟡 compose |
@@ -60,8 +61,8 @@ Legend: ✅ done and verified in this repository · 🟡 implemented, **must be 
 
 | Gate | Result |
 |------|--------|
-| .NET tests | **412 passing**: 85 agent + 175 unit + 152 integration against real PostgreSQL 16 + Redis (70 new integration tests this phase) |
-| Frontend | typecheck, lint, 29 tests, `next build` ✅ |
+| .NET tests | **1,293 passing** (2026-12-23): 139 agent + 727 unit + 427 integration against real PostgreSQL 16 + Redis |
+| Frontend | typecheck, lint, 154 tests, `next build` ✅; browser run through the production containers (owner console and all 54 customer pages) |
 | CI pipeline (build, tests, audits, recovery drill, image build) | 🟡 authored (`.github/workflows/ci.yml`), first run will tell |
 | Load / soak test | ❌ not done; run before onboarding more than a pilot |
 
@@ -74,7 +75,7 @@ Legend: ✅ done and verified in this repository · 🟡 implemented, **must be 
 3. **Pilot (3–5 friendly tenants)**: provider `manual`, AI `none`, operator API on an internal network only. Watch dashboards
    daily for two weeks. Do the first invoices/payments end-to-end by hand with finance.
 4. **Widen** to Stripe live mode after a test-mode soak and a reconciliation dry run; then consider AI summaries per tenant.
-5. **General availability** only after: external penetration test, attachment scanning, trial-abuse controls, load test,
+5. **General availability** only after: external penetration test, attachment scanning, load test,
    retention/erasure policy.
 
 **Rollback triggers (pilot):** any cross-tenant data exposure; a payment applied to the wrong tenant/invoice; device limits

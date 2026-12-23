@@ -27,7 +27,7 @@ Status: **implemented and tested**; ready for a **staging deployment and control
    relay mail to it with Power Automate, an Azure Function or a provider webhook. Tickets arrive **uncategorised** by design and
    are routed from the Triage queue, with a keyword-based *suggestion*.
 5. **AI summaries** default to a built-in extractive digest (no data leaves the platform). Claude is opt-in and redacted.
-6. **New workspaces get a 14-day Starter trial;** existing workspaces were backfilled with a 30-day Starter trial by the
+6. **New workspaces got a 14-day Starter trial** (since the owner console, the owner sets the terms of each company; `OWNER-CONSOLE.md`); existing workspaces were backfilled with a 30-day Starter trial by the
    migration. Entitlement is **fail-closed**: no subscription, no new devices (existing devices are never disabled).
 7. Attachments are stored in PostgreSQL (backed up with the database); move to object storage for heavy use.
 
@@ -36,7 +36,7 @@ Status: **implemented and tested**; ready for a **staging deployment and control
 * New modules `Billing`, `Helpdesk`, `Reporting` (modular-monolith pattern of Phases 01/03). `Reporting` is a deliberate
   read-only consumer of Devices/Helpdesk entities.
 * New SharedKernel contracts: `IDeviceEntitlementProvider` (Billing → Devices), `IDeviceUsageReader` (Devices → Billing),
-  `ISubscriptionProvisioner` and `ITenantProvisioningStep` (registration hooks), `IDeviceDirectory`, `PaymentRequiredException`
+  `ISubscriptionProvisioner` and `ITenantProvisioningStep` (hooks for creating a company), `IDeviceDirectory`, `PaymentRequiredException`
   (HTTP 402), `ExternalServiceException` (502), business metrics (`SolvixMetrics`).
 * **Database:** 6 migrations (`BillingAndSubscriptions`, `BillingSecurity`, `Helpdesk`, `HelpdeskSecurity`, `Reporting`,
   `ReportingSecurity`; each tenant table has forced RLS, composite tenant-safe foreign keys, check constraints; plan catalog is

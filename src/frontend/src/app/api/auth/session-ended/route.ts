@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { problemFromResponse } from "@/lib/api/errors";
 import { clearSessionCookies, names, upstreamUrl } from "@/lib/auth/bff";
 
 /**
@@ -11,10 +12,12 @@ import { clearSessionCookies, names, upstreamUrl } from "@/lib/auth/bff";
 export async function GET(request: NextRequest) {
   const access = request.cookies.get(names.access)?.value;
   let rejected = true;
+  let reason = "expired";
   if (access) {
     try {
       const response = await fetch(upstreamUrl("auth/me"), { headers: { authorization: `Bearer ${access}` }, cache: "no-store" });
       rejected = response.status === 401 || response.status === 403;
+      if (response.status === 403 && (await problemFromResponse(response)).code === "tenant_inactive") reason = "suspended";
     } catch {
       rejected = false;
     }
@@ -22,7 +25,7 @@ export async function GET(request: NextRequest) {
 
   if (!rejected) return localRedirect("/dashboard");
 
-  const response = localRedirect("/login?reason=expired");
+  const response = localRedirect(`/login?reason=${reason}`);
   clearSessionCookies(response);
   return response;
 }

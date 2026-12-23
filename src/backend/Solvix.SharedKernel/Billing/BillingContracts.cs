@@ -19,15 +19,22 @@ public sealed record DeviceEntitlement(bool IsEntitled, int DeviceLimit, string?
     public static DeviceEntitlement None(string code, string message) => new(false, 0, code, message);
 }
 
-/// <summary>Counts what a tenant is billed for. Implemented by the Devices module; always evaluated inside a tenant scope.</summary>
+/// <summary>Counts what a tenant is billed for. Implemented by the Devices module.</summary>
 public interface IDeviceUsageReader
 {
-    /// <summary>Number of active (non-retired) devices of the ambient tenant.</summary>
+    /// <summary>Number of active (non-retired) devices of the ambient tenant. Requires a tenant scope.</summary>
     Task<int> CountBillableDevicesAsync(CancellationToken cancellationToken);
+
+    /// <summary>The same count for several tenants at once (tenants without devices are absent). Requires platform scope.</summary>
+    Task<IReadOnlyDictionary<Guid, int>> CountBillableDevicesByTenantAsync(IReadOnlyCollection<Guid> tenantIds, CancellationToken cancellationToken);
 }
 
-/// <summary>Creates the initial (trial) subscription as part of tenant registration, inside its transaction.</summary>
-public interface ISubscriptionProvisioner
+/// <summary>
+/// Whether a company's subscription currently lets its people use the product. Asked on every
+/// request, so the implementation caches; it is judged by timestamps, never by a job having run.
+/// </summary>
+public interface ISubscriptionAccess
 {
-    Task StartTrialAsync(Guid tenantId, CancellationToken cancellationToken);
+    /// <summary>False when the subscription is missing, ended (after the grace period), cancelled or suspended.</summary>
+    Task<bool> IsActiveAsync(Guid tenantId, CancellationToken cancellationToken);
 }

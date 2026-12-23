@@ -130,7 +130,7 @@ audit.audit_events  PARTITION BY RANGE (occurred_at) monthly, partitions in `par
   attempts, error)` is written in the same transaction as the business change and
   dispatched by the worker.
 * `platform.platform_audit_events`: events without a tenant (failed logins for unknown
-  e-mails, registration, platform operator actions).
+  e-mails, the owner console, platform operator actions).
 
 ## 6. Device plane model (Phase 04)
 

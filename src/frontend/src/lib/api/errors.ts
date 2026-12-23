@@ -37,6 +37,18 @@ export async function problemFromResponse(response: Response): Promise<ProblemDe
   return { status: response.status, title: response.statusText || "Request failed", detail: text || undefined };
 }
 
+/**
+ * The one page a limited account can still use to get out of its limitation: a
+ * temporary password has to be replaced, an ended subscription renewed. Null for
+ * every other error.
+ */
+export function restrictedPage(error: ApiError): string | null {
+  if (error.status !== 403) return null;
+  if (error.code === "password_change_required") return "/change-password";
+  if (error.code === "subscription_inactive") return "/settings/billing";
+  return null;
+}
+
 export function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError;
 }

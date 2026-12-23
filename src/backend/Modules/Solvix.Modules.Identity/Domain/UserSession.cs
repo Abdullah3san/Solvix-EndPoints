@@ -113,6 +113,7 @@ public static class SessionRevocationReasons
     public const string TenantSwitched = "tenant_switched";
     public const string PasswordChanged = "password_changed";
     public const string PasswordReset = "password_reset";
+    public const string PasswordResetByOperator = "password_reset_by_operator";
     public const string MfaChanged = "mfa_changed";
     public const string MembershipDeactivated = "membership_deactivated";
     public const string MembershipRemoved = "membership_removed";

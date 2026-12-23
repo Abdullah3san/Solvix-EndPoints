@@ -1,36 +1,32 @@
 namespace Solvix.Modules.Identity.Application.Provisioning;
 
-using Solvix.Modules.Identity.Application.Auth;
-using Solvix.Modules.Identity.Domain;
 using Solvix.SharedKernel.Tenancy;
 
-/// <param name="VerificationToken">Secret for the confirmation e-mail; send it with <see cref="IIdentityProvisioningService.SendVerificationEmail"/> after the transaction commits.</param>
-/// <param name="Session">Set only when e-mail verification is not required and the owner was signed in straight away.</param>
-public sealed record ProvisionedOwner(User User, string VerificationToken, AuthResponse? Session);
+/// <summary>
+/// A password chosen by the system for someone else to sign in with once. It is
+/// returned to the platform owner exactly once and never stored, logged or e-mailed.
+/// </summary>
+/// <param name="CompanyCount">How many companies the person belongs to: the password opens all of them.</param>
+public sealed record TemporaryCredential(Guid UserId, string Email, string DisplayName, string TemporaryPassword, int CompanyCount);
 
 /// <summary>
-/// Sets up identity for a brand-new tenant on behalf of the Tenancy module:
-/// the built-in roles, the default security policy and the owner account.
-/// Callers own the surrounding transaction and run in platform scope.
+/// What the platform owner can do to the accounts of a company, on behalf of the
+/// Tenancy module. Callers run in platform scope and own the surrounding transaction.
 /// </summary>
 public interface IIdentityProvisioningService
 {
     Task<bool> EmailExistsAsync(string email, CancellationToken cancellationToken);
 
+    /// <summary>Creates a company's roles and security policy and its first user, as Super Administrator.</summary>
+    Task<TemporaryCredential> CreateTenantOwnerAsync(TenantDescriptor tenant, string email, string displayName, CancellationToken cancellationToken);
+
     /// <summary>
-    /// Creates the tenant's roles and policy and its first user as Super
-    /// Administrator. <paramref name="passwordField"/> names the request property
-    /// a password error is reported against.
+    /// Replaces a person's password with a temporary one, ends all their sessions and lifts a
+    /// lockout. Their second factor stays on. Adds to the unit of work; the caller saves and
+    /// then calls <see cref="NotifyPasswordReset"/>.
     /// </summary>
-    Task<ProvisionedOwner> CreateTenantOwnerAsync(
-        TenantDescriptor tenant,
-        string email,
-        string displayName,
-        string password,
-        string passwordField,
-        CancellationToken cancellationToken);
+    Task<TemporaryCredential> ResetPasswordAsync(Guid userId, CancellationToken cancellationToken);
 
-    void SendVerificationEmail(ProvisionedOwner owner);
-
-    bool EmailVerificationRequired { get; }
+    /// <summary>Tells the person by e-mail that their password was replaced (without the password). Call after the commit.</summary>
+    void NotifyPasswordReset(TemporaryCredential credential);
 }
