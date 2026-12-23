@@ -29,6 +29,21 @@ internal sealed class UserProvisioningService(ISolvixDbContext db, IPasswordHash
         return user;
     }
 
+    public async Task<User> CreateUserWithTemporaryPasswordAsync(string email, string displayName, string temporaryPassword, CancellationToken cancellationToken)
+    {
+        var user = await CreateUserAsync(email, displayName, temporaryPassword, cancellationToken);
+        user.SetTemporaryPasswordHash(passwordHasher.HashPassword(user, temporaryPassword));
+        return user;
+    }
+
+    public async Task<User> ResetToTemporaryPasswordAsync(Guid userId, string temporaryPassword, CancellationToken cancellationToken)
+    {
+        var user = await db.Set<User>().FirstOrDefaultAsync(u => u.Id == userId, cancellationToken)
+            ?? throw new NotFoundException("User", userId);
+        user.SetTemporaryPasswordHash(passwordHasher.HashPassword(user, temporaryPassword));
+        return user;
+    }
+
     public Task<TenantMembership> AddMembershipAsync(Guid tenantId, Guid userId, TenantRole role, CancellationToken cancellationToken)
     {
         var membership = TenantMembership.Create(tenantId, userId, role);

@@ -49,5 +49,6 @@ public sealed class Tenant : Entity
         SuspendedAtUtc = null;
     }
 
-    public TenantDescriptor ToDescriptor() => new(Id, Slug, Name, Status);
+    public TenantDescriptor ToDescriptor(TenantSubscription? subscription = null) =>
+        new(Id, Slug, Name, Status, subscription?.AccessEndsAtUtc, subscription?.MaxDevices, subscription?.MaxUsers, subscription?.PlanCode);
 }

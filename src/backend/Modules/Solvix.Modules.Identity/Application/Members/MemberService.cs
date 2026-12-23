@@ -25,7 +25,8 @@ internal sealed class MemberService(
     ITenantContext tenantContext,
     ICurrentUser currentUser,
     IUserProvisioningService provisioning,
-    IMembershipCache membershipCache) : IMemberService
+    IMembershipCache membershipCache,
+    ITenantDirectory tenantDirectory) : IMemberService
 {
     public async Task<PagedResult<MemberDto>> ListAsync(PageRequest page, CancellationToken cancellationToken)
     {
@@ -40,6 +41,7 @@ internal sealed class MemberService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var tenantId = tenantContext.RequireTenantId();
+        await EnsureSeatAvailableAsync(tenantId, cancellationToken);
         var normalized = User.NormalizeEmail(request.Email);
 
         // Users are platform-level (no tenant filter, no RLS); looking one up by e-mail is not a tenant query.
@@ -133,6 +135,22 @@ internal sealed class MemberService(
         membership.Deactivate();
         await db.SaveChangesAsync(cancellationToken);
         await membershipCache.InvalidateAsync(membership.TenantId, membership.UserId, cancellationToken);
+    }
+
+    /// <summary>Plan limit on active members (the add/reactivate paths both consume a seat).</summary>
+    private async Task EnsureSeatAvailableAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        var tenant = await tenantDirectory.FindByIdAsync(tenantId, cancellationToken);
+        if (tenant?.MaxUsers is not { } max)
+        {
+            return;
+        }
+
+        var active = await db.Set<TenantMembership>().CountAsync(m => m.IsActive, cancellationToken);
+        if (active >= max)
+        {
+            throw new PlanLimitExceededException("users", max);
+        }
     }
 
     private Task<int> CountActiveOwnersAsync(CancellationToken cancellationToken) =>

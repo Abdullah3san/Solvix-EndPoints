@@ -17,6 +17,9 @@ public interface IAuthService
     Task<AuthResponse> SwitchTenantAsync(Guid userId, string tenantSlug, CancellationToken cancellationToken);
 
     Task<CurrentUserDto> GetCurrentAsync(Guid userId, Guid tenantId, CancellationToken cancellationToken);
+
+    /// <summary>Replaces the caller's password and returns a fresh token for the same workspace.</summary>
+    Task<AuthResponse> ChangePasswordAsync(Guid userId, Guid tenantId, ChangePasswordRequest request, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -64,6 +67,11 @@ internal sealed partial class AuthService(
         var memberships = await LoadMembershipsAsync(user.Id, cancellationToken);
         if (memberships.Count == 0)
         {
+            if (await HasLapsedSubscriptionAsync(user.Id, cancellationToken))
+            {
+                throw new SubscriptionInactiveException();
+            }
+
             throw new ForbiddenException("This account is not a member of any active workspace.");
         }
 
@@ -101,7 +109,40 @@ internal sealed partial class AuthService(
         var user = membership.User!;
         return new CurrentUserDto(
             new UserDto(user.Id, user.Email, user.DisplayName),
-            new AuthTenantDto(tenant.Id, tenant.Slug, tenant.Name, membership.Role));
+            new AuthTenantDto(tenant.Id, tenant.Slug, tenant.Name, membership.Role))
+        {
+            MustChangePassword = user.MustChangePassword,
+        };
+    }
+
+    public async Task<AuthResponse> ChangePasswordAsync(Guid userId, Guid tenantId, ChangePasswordRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var tenant = await tenantDirectory.FindByIdAsync(tenantId, cancellationToken)
+            ?? throw new NotFoundException("Tenant", tenantId);
+
+        using var platformScope = tenantContextMutator.BeginPlatformScope();
+        var user = await db.Set<User>().FirstOrDefaultAsync(u => u.Id == userId && u.IsActive, cancellationToken)
+            ?? throw new UnauthorizedException();
+
+        if (passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.CurrentPassword) == PasswordVerificationResult.Failed)
+        {
+            LogFailedPasswordChange(logger, user.Id);
+            throw new ValidationException("currentPassword", "The current password is incorrect.");
+        }
+
+        if (request.CurrentPassword == request.NewPassword)
+        {
+            throw new ValidationException("newPassword", "The new password must be different from the current one.");
+        }
+
+        user.ChangePasswordHash(passwordHasher.HashPassword(user, request.NewPassword));
+        await db.SaveChangesAsync(cancellationToken);
+
+        var memberships = await LoadMembershipsAsync(user.Id, cancellationToken);
+        var selected = memberships.FirstOrDefault(m => m.Tenant.Id == tenant.Id)
+            ?? throw new ForbiddenException("You are not a member of that workspace.");
+        return BuildResponse(user, selected, memberships);
     }
 
     private async Task<List<ResolvedMembership>> LoadMembershipsAsync(Guid userId, CancellationToken cancellationToken)
@@ -127,6 +168,26 @@ internal sealed partial class AuthService(
         return resolved;
     }
 
+    /// <summary>True when the user belongs to a workspace that is switched off only because its subscription ended.</summary>
+    private async Task<bool> HasLapsedSubscriptionAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var tenantIds = await db.Set<TenantMembership>()
+            .IgnoreQueryFilters()
+            .Where(m => m.UserId == userId && m.IsActive)
+            .Select(m => m.TenantId)
+            .ToListAsync(cancellationToken);
+        foreach (var tenantId in tenantIds)
+        {
+            var tenant = await tenantDirectory.FindByIdAsync(tenantId, cancellationToken);
+            if (tenant is { Status: TenantStatus.Active, IsSubscriptionActive: false })
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static ResolvedMembership SelectTenant(IReadOnlyList<ResolvedMembership> memberships, string? requestedSlug)
     {
         if (string.IsNullOrWhiteSpace(requestedSlug))
@@ -147,7 +208,10 @@ internal sealed partial class AuthService(
             token.ExpiresAtUtc,
             new UserDto(user.Id, user.Email, user.DisplayName),
             ToDto(selected),
-            all.Select(ToDto).ToList());
+            all.Select(ToDto).ToList())
+        {
+            MustChangePassword = user.MustChangePassword,
+        };
     }
 
     private static AuthTenantDto ToDto(ResolvedMembership m) =>
@@ -157,4 +221,7 @@ internal sealed partial class AuthService(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Failed login attempt for {NormalizedEmail}")]
     private static partial void LogFailedLogin(ILogger logger, string normalizedEmail);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Password change rejected for user {UserId}: wrong current password")]
+    private static partial void LogFailedPasswordChange(ILogger logger, Guid userId);
 }

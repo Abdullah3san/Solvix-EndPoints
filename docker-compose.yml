@@ -23,7 +23,8 @@ services:
       - postgres-data:/var/lib/postgresql/data
       - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      # Only this machine can reach it (the app uses the Docker network), never the internet.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-solvix}"]
       interval: 5s
@@ -36,7 +37,8 @@ services:
     volumes:
       - redis-data:/data
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      # Only this machine can reach it (the app uses the Docker network), never the internet.
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     healthcheck:
       test: ["CMD-SHELL", "redis-cli -a ${REDIS_PASSWORD:-solvix_redis_dev} ping | grep PONG"]
       interval: 5s
@@ -70,6 +72,9 @@ services:
       Solvix__Jwt__Issuer: ${SOLVIX_JWT_ISSUER:-solvix-endpoints}
       Solvix__Jwt__Audience: ${SOLVIX_JWT_AUDIENCE:-solvix-endpoints-web}
       Solvix__Jwt__AccessTokenMinutes: ${SOLVIX_JWT_ACCESS_TOKEN_MINUTES:-60}
+      Solvix__Platform__OwnerEmail: ${SOLVIX_OWNER_EMAIL:-}
+      Solvix__Platform__OwnerPassword: ${SOLVIX_OWNER_PASSWORD:-}
+      Solvix__Platform__OwnerDisplayName: ${SOLVIX_OWNER_DISPLAY_NAME:-Platform owner}
       Solvix__Cors__AllowedOrigins__0: ${SOLVIX_CORS_ALLOWED_ORIGINS:-http://localhost:3000}
       Solvix__Logging__Format: json
       # Endpoints: HTTP for the web app/BFF, dedicated mutual-TLS HTTPS endpoint for agents.
@@ -91,7 +96,8 @@ services:
     volumes:
       - solvix-pki:/var/lib/solvix
     ports:
-      - "${API_HTTP_PORT:-8080}:8080"
+      # Only this machine (the web app reaches the API over the Docker network); 8443 below is for agents.
+      - "127.0.0.1:${API_HTTP_PORT:-8080}:8080"
       - "${API_AGENT_PORT:-8443}:8443"
     depends_on:
       migrator:
@@ -108,7 +114,8 @@ services:
       SOLVIX_API_INTERNAL_URL: ${SOLVIX_API_INTERNAL_URL:-http://api:8080}
       SOLVIX_COOKIE_SECURE: "false"
     ports:
-      - "${WEB_PORT:-3000}:3000"
+      # Only this machine: open it through an HTTPS front door or an SSH tunnel, never straight from the internet.
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
     depends_on:
       api:
         condition: service_healthy

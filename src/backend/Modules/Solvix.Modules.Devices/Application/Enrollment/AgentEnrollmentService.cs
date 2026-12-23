@@ -105,6 +105,14 @@ internal sealed partial class AgentEnrollmentService(
                     var reEnrolled = device is not null;
                     if (device is null)
                     {
+                        // Plan limit: only brand-new hardware consumes a seat (re-enrollment reuses its record).
+                        if (tenant.MaxDevices is { } maxDevices
+                            && await db.Set<Device>().CountAsync(d => d.RetiredAtUtc == null, ct) >= maxDevices)
+                        {
+                            LogRejected(logger, tokenId, "plan device limit reached");
+                            throw new PlanLimitExceededException("devices", maxDevices);
+                        }
+
                         device = Device.Enroll(tenantId, DevicePlatform.Windows, request.Device, fingerprint, tokenId, now);
                         device.AssignIfUnassigned(token.BranchId, token.DepartmentId);
                         db.Set<Device>().Add(device);

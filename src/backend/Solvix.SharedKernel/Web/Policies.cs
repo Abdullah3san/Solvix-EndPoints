@@ -13,6 +13,12 @@ public static class Policies
     public const string TenantOwner = "TenantOwner";
 
     /// <summary>
+    /// The platform owner (operator of this installation). Carries no tenant: the policy is
+    /// satisfied only by tokens issued by the platform login, never by tenant tokens.
+    /// </summary>
+    public const string PlatformAdmin = "PlatformAdmin";
+
+    /// <summary>
     /// An enrolled device authenticated by its client certificate (mutual TLS).
     /// User tokens never satisfy this policy and device certificates never
     /// satisfy the user policies.

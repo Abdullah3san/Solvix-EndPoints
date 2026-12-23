@@ -18,8 +18,42 @@ internal sealed class JwtTokenService(IOptions<JwtOptions> options, IClock clock
 
     public IssuedToken Issue(User user, TenantDescriptor tenant, TenantRole role)
     {
+        var claims = new List<Claim>
+        {
+            new(SolvixClaimTypes.Subject, user.Id.ToString()),
+            new(SolvixClaimTypes.Email, user.Email),
+            new(SolvixClaimTypes.Name, user.DisplayName),
+            new(SolvixClaimTypes.TenantId, tenant.Id.ToString()),
+            new(SolvixClaimTypes.TenantSlug, tenant.Slug),
+            new(SolvixClaimTypes.Role, role.ToString()),
+        };
+        if (user.MustChangePassword)
+        {
+            claims.Add(new Claim(SolvixClaimTypes.PasswordChangeRequired, "true"));
+        }
+
+        return Create(claims, _options.AccessTokenMinutes);
+    }
+
+    public IssuedToken IssuePlatform(User user)
+    {
+        var claims = new List<Claim>
+        {
+            new(SolvixClaimTypes.Subject, user.Id.ToString()),
+            new(SolvixClaimTypes.Email, user.Email),
+            new(SolvixClaimTypes.Name, user.DisplayName),
+            new(SolvixClaimTypes.PlatformAdmin, "true"),
+        };
+        return Create(claims, Math.Min(_options.AccessTokenMinutes, PlatformTokenMaxMinutes));
+    }
+
+    // The platform token is the most powerful credential in the system; keep it short-lived.
+    private const int PlatformTokenMaxMinutes = 30;
+
+    private IssuedToken Create(IEnumerable<Claim> claims, int lifetimeMinutes)
+    {
         var now = clock.UtcNow;
-        var expires = now.AddMinutes(_options.AccessTokenMinutes);
+        var expires = now.AddMinutes(lifetimeMinutes);
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.SigningKey));
 
         var descriptor = new SecurityTokenDescriptor
@@ -30,15 +64,7 @@ internal sealed class JwtTokenService(IOptions<JwtOptions> options, IClock clock
             NotBefore = now.UtcDateTime,
             Expires = expires.UtcDateTime,
             SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256),
-            Subject = new ClaimsIdentity(
-            [
-                new Claim(SolvixClaimTypes.Subject, user.Id.ToString()),
-                new Claim(SolvixClaimTypes.Email, user.Email),
-                new Claim(SolvixClaimTypes.Name, user.DisplayName),
-                new Claim(SolvixClaimTypes.TenantId, tenant.Id.ToString()),
-                new Claim(SolvixClaimTypes.TenantSlug, tenant.Slug),
-                new Claim(SolvixClaimTypes.Role, role.ToString()),
-            ]),
+            Subject = new ClaimsIdentity(claims),
         };
 
         return new IssuedToken(_handler.CreateToken(descriptor), expires);
