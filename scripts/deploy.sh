@@ -12,7 +12,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 ENV_FILE="${ENV_FILE:-.env.production}"
-[[ -f $ENV_FILE ]] || { echo "Missing $ENV_FILE (run scripts/setup-test-ip.sh or create it from .env.production.example)." >&2; exit 1; }
+[[ -f $ENV_FILE ]] || { echo "Missing $ENV_FILE (on a new server run scripts/install-server.sh first)." >&2; exit 1; }
 
 files=(-f docker-compose.prod.yml)
 public_host="$(grep -E '^SOLVIX_PUBLIC_HOST=' "$ENV_FILE" | tail -n1 | cut -d= -f2- || true)"
@@ -43,7 +43,18 @@ else
 fi
 
 echo "==> Building and starting (this takes a few minutes)"
-compose up -d --build --remove-orphans
+show_logs() {
+  local service
+  for service in migrator api web; do
+    echo "--- last $service log lines ---" >&2
+    compose logs --no-log-prefix --tail=40 "$service" 2>&1 | cut -c1-600 >&2 || true
+  done
+}
+if ! compose up -d --build --remove-orphans; then
+  echo "Starting failed. The message above says which service; the logs may say why:" >&2
+  show_logs
+  exit 1
+fi
 
 echo "==> Waiting for services to become healthy"
 deadline=$((SECONDS + 300))
@@ -52,10 +63,7 @@ while :; do
   [[ -z $pending ]] && break
   if (( SECONDS > deadline )); then
     echo "Still not healthy after 5 minutes: $pending" >&2
-    for service in api web; do
-      echo "--- last $service log lines ---" >&2
-      compose logs --tail=40 "$service" >&2 || true
-    done
+    show_logs
     exit 1
   fi
   sleep 5

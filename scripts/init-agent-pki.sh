@@ -21,7 +21,7 @@
 # Back both files up OFF the server together with .env.production.
 #
 # Requires openssl on the host (installed by default on Ubuntu/Debian). The keys are
-# generated in a private temporary directory and installed by a one-off Caddy
+# generated in a private directory inside secrets/ and installed by a one-off Caddy
 # container (no ports, no network use) so the files can be owned by the API
 # container's "app" user (uid 1654) without sudo. Nothing leaves the host.
 set -euo pipefail
@@ -50,7 +50,8 @@ if [[ -e "$SECRETS_DIR/device-ca.pfx" && -e "$SECRETS_DIR/command-signing.pem" ]
 fi
 
 umask 077
-WORK="$(mktemp -d)"
+# Not in /tmp: Docker installed as a snap has its own /tmp and would mount an empty directory.
+WORK="$(mktemp -d "$SECRETS_DIR/.new.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 
 if [[ ! -e "$SECRETS_DIR/device-ca.pfx" ]]; then
@@ -99,4 +100,7 @@ fi
     fi
   '
 
+for f in device-ca.pfx command-signing.pem; do
+  [[ -s "$SECRETS_DIR/$f" ]] || { echo "$SECRETS_DIR/$f was not created." >&2; exit 1; }
+done
 echo "Done. Back up $SECRETS_DIR/device-ca.pfx and $SECRETS_DIR/command-signing.pem off the server."

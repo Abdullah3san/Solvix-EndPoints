@@ -27,6 +27,32 @@ Windows agents ──8443 (mutual TLS)──────────────
 > **No domain or SMTP yet?** See [Test mode on a bare IP](#test-mode-on-a-bare-ip) to run
 > the same stack over plain HTTP on the server's IP for evaluation.
 
+## Quick install on an empty server
+
+You need an Ubuntu 24.04 (or Debian 12) server with 2 vCPU, 4 GB RAM and 20 GB of disk or more, a
+domain whose **A record** points at it, and SMTP details from a mail provider. Ports 80, 443 and
+8443 must be open in the provider's firewall. Sign in to the server as root and run:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/Abdullah3san/Solvix-EndPoints/refs/heads/claude/festive-gates-8sxizd/scripts/install-server.sh
+```
+
+```bash
+bash install-server.sh
+```
+
+`scripts/install-server.sh` asks for the domain, your e-mail address and the SMTP details. It then
+installs Docker, downloads Solvix to `/opt/solvix`, generates every password and key, gets the
+certificate, starts everything and schedules nightly backups and certificate renewal. At the end it
+prints where to sign in and which files to copy off the server. If it stops (usually because the
+domain does not point at the server yet), correct the cause and run it again: it continues, and
+never replaces existing passwords, keys or data.
+
+It does not configure a firewall or SSH; see [Server](#1-server) and the
+[security checklist](#7-security-checklist). Sections 1 to 3 describe the same installation by hand.
+
+Leave the domain empty for a trial on the server's IP address ([test mode](#test-mode-on-a-bare-ip)).
+
 ## 1. Server
 
 * Ubuntu 24.04 LTS (or Debian 12), **2 vCPU / 4 GB RAM** minimum. Images are built on the
@@ -57,7 +83,7 @@ of the `docker` group is equivalent to root, so give it only to the deploy user.
 ```bash
 sudo mkdir -p /opt/solvix && sudo chown solvix: /opt/solvix
 sudo -iu solvix
-git clone <repository-url> /opt/solvix && cd /opt/solvix
+git clone --branch claude/festive-gates-8sxizd https://github.com/Abdullah3san/Solvix-EndPoints.git /opt/solvix && cd /opt/solvix   # the default branch is an older version
 cp .env.production.example .env.production && chmod 600 .env.production
 ```
 
@@ -245,10 +271,11 @@ ones), creates the agent PKI and a self-signed agent certificate for the IP, and
 the certificate pin. Use `SOLVIX_HTTP_PORT=... SOLVIX_AGENT_PORT=...` in front of it to
 pick other ports. Back up `.env.production` and `secrets/` off the server afterwards.
 
-**Moving to production later.** Set `SOLVIX_DOMAIN`, `SOLVIX_ACME_EMAIL` and the SMTP
-values in `.env.production`, free ports 80/443, replace `secrets/agent-tls.*` with
-`./scripts/sync-agent-tls.sh` (see [Agent TLS certificate renewal](#agent-tls-certificate-renewal)),
-then start with the normal command (without `docker-compose.test-ip.yml`). Devices
+**Moving to production later.** Free ports 80/443, point the domain at the server and run
+`scripts/install-server.sh` again, this time with the domain (or `scripts/setup-production.sh`
+and then `scripts/deploy.sh`). It keeps the data and passwords and switches to HTTPS and real
+e-mail. Change the owner password afterwards: it was sent unencrypted before. If the owner
+address was still `owner@solvix.local`, that account stays a second owner. Devices
 enrolled against the IP with a pinned self-signed certificate must be re-installed
 with the domain URL.
 
@@ -271,7 +298,8 @@ printed.
 
 Deploying from GitHub instead: `.github/workflows/deploy-vps.yml` runs the same script over
 SSH on every push to the deployment branch (or on demand) once the repository secrets
-`VPS_HOST` and `VPS_SSH_KEY` are set; without them the run fails and nothing is deployed.
+`VPS_HOST` and `VPS_SSH_KEY` are set; without them the run fails and nothing is deployed. It
+only updates: Solvix must have been installed on the server once (see the quick install above).
 
 Migrations only move forward automatically. To roll back a release that changed the
 schema, restore the backup taken before the upgrade (see below) and check out the
@@ -368,6 +396,12 @@ local SMTP sink:
 * The restore commands in section 5 were rehearsed on a wiped stack: the workspace came
   back, the migrator found every migration already applied, and the app's database role
   still saw no rows without a tenant (row-level security intact).
+
+`install-server.sh` was run on a clean Ubuntu 24.04 with the domain `localhost`, answers typed in a
+terminal: from an empty server to a signed-in owner, a first company and its administrator over HTTPS;
+continuing after an interruption; updating through the workflow's script; a trial on an IP address and
+moving it to a domain with its data; and refusing wrong input without changing anything. Not covered:
+a certificate from Let's Encrypt, a real mail provider and adding swap on a small server.
 
 This test found one defect, which is fixed: a server-side redirect used the
 container's internal address (`0.0.0.0:3000`) instead of the public site.

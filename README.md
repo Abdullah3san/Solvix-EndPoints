@@ -83,7 +83,8 @@ temporary password it shows to sign in at http://localhost:3000/login.
 
 `docker-compose.prod.yml` runs the whole platform on one server behind Caddy (automatic
 HTTPS); only ports 80/443 are exposed. Configuration template: `.env.production.example`;
-backups: `scripts/backup-db.sh`. Step-by-step guide: **`docs/DEPLOYMENT-VPS.md`**.
+backups: `scripts/backup-db.sh`. An empty Ubuntu or Debian server is set up with one command,
+`scripts/install-server.sh`. Step-by-step guide: **`docs/DEPLOYMENT-VPS.md`**.
 
 To enroll a Windows device: under *Endpoints → Enrollment* create a token (optionally pre-assigning a group,
 branch and department, e.g. one token per store) and click **Download agent package**. Extract the zip on the

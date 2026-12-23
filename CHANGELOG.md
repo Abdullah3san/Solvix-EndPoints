@@ -11,6 +11,8 @@ releases begin.
   subscriptions, records payments, suspends companies, resets passwords and sees an audit log.
   Configure it with `SOLVIX_OWNER_EMAIL` and `SOLVIX_OWNER_PASSWORD`. See `docs/OWNER-CONSOLE.md`.
 - Temporary passwords have to be replaced at the first sign-in.
+- `scripts/install-server.sh` installs Solvix on an empty Ubuntu or Debian server after a few questions, and
+  `scripts/setup-production.sh` prepares a server for its own domain. See `docs/DEPLOYMENT-VPS.md`.
 
 ### Changed
 - **A company whose subscription has ended can only open Billing and its own account pages.** Before,
@@ -22,6 +24,9 @@ releases begin.
 ### Fixed
 - The recovery drill did not start since Phase 02, and restore verification reported a false failure for
   append-only tables.
+- The *Deploy to VPS* workflow reported a failure on a server with a domain even when the update had worked, and
+  gave no hint when Solvix was not installed on the server yet.
+- The deployment guide cloned the default branch, which is an older version.
 
 ### Documentation
 - Added `docs/ARCHITECTURE-CONFORMANCE.md`: Phase 02 alignment gaps (RLS bypass

@@ -18,6 +18,8 @@ SECRETS_DIR=./secrets
 APP_UID=1654
 HTTP_PORT="${SOLVIX_HTTP_PORT:-8080}"
 AGENT_PORT="${SOLVIX_AGENT_PORT:-8443}"
+# shellcheck source=scripts/lib/production-env.sh
+. ./scripts/lib/production-env.sh
 
 [[ $IP =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || { echo "usage: $0 <server-ipv4>" >&2; exit 1; }
 [[ $EUID -eq 0 ]] || { echo "Run as root: secret files must be owned by uid $APP_UID." >&2; exit 1; }
@@ -42,32 +44,9 @@ if docker network ls -q | xargs -r docker network inspect --format '{{.Name}} {{
 fi
 
 # --- .env.production -------------------------------------------------------------
-get_var() { grep -E "^$1=" "$ENV_FILE" | tail -n1 | cut -d= -f2- || true; }
-set_var() {
-  if grep -qE "^$1=" "$ENV_FILE"; then
-    sed -i "s|^$1=.*|$1=$2|" "$ENV_FILE"
-  else
-    printf '%s=%s\n' "$1" "$2" >> "$ENV_FILE"
-  fi
-}
-
-[[ -f $ENV_FILE ]] || cp .env.production.example "$ENV_FILE"
-chmod 600 "$ENV_FILE"
-
-# Secrets are generated once and never replaced (database passwords only apply when
-# the data volume is created; the MFA and CA keys must never change).
-for key in POSTGRES_PASSWORD SOLVIX_DB_MIGRATOR_PASSWORD SOLVIX_DB_APP_PASSWORD REDIS_PASSWORD \
-           SOLVIX_JWT_SIGNING_KEY SOLVIX_IDENTITY_DATA_PROTECTION_KEY SOLVIX_DEVICE_CA_PASSWORD; do
-  [[ -n "$(get_var "$key")" ]] || set_var "$key" "$(openssl rand -hex 32)"
-done
-
-# The platform owner: the only account that can create companies. The password is only
-# used on the first start; afterwards it is changed in the console itself.
-[[ -n "$(get_var SOLVIX_OWNER_EMAIL)" ]] || set_var SOLVIX_OWNER_EMAIL "owner@solvix.local"
-[[ -n "$(get_var SOLVIX_OWNER_PASSWORD)" ]] || set_var SOLVIX_OWNER_PASSWORD "$(openssl rand -hex 12)a1"
-
-# Mobile device management encryption key: base64 of 32 bytes, generated once.
-[[ -n "$(get_var SOLVIX_MDM_SECRET_KEY)" ]] || set_var SOLVIX_MDM_SECRET_KEY "$(openssl rand -base64 32)"
+create_env_file
+[[ -n "$(get_var SOLVIX_OWNER_EMAIL)" ]] || set_var SOLVIX_OWNER_EMAIL "${SOLVIX_OWNER_EMAIL:-owner@solvix.local}"
+generate_secrets
 
 # docker-compose.prod.yml requires these; in test mode they are placeholders that
 # docker-compose.test-ip.yml overrides (no ACME, no SMTP delivery).
@@ -94,15 +73,7 @@ PIN="$(openssl x509 -in "$SECRETS_DIR/agent-tls.crt" -noout -fingerprint -sha256
 set_var SOLVIX_AGENT_SERVER_CERT_SHA256 "$PIN"
 
 # --- device CA and command signing keys ------------------------------------------
-if ! pki_output="$(ENV_FILE="$ENV_FILE" SOLVIX_SECRETS_DIR="$SECRETS_DIR" ./scripts/init-agent-pki.sh 2>&1)"; then
-  echo "$pki_output" >&2
-  exit 1
-fi
-echo "$pki_output"
-standby="$(printf '%s\n' "$pki_output" | grep -o 'SOLVIX_COMMAND_STANDBY_PUBLIC_KEY=.*' | head -n1 | cut -d= -f2- || true)"
-if [[ -n $standby ]]; then
-  set_var SOLVIX_COMMAND_STANDBY_PUBLIC_KEY "$standby"
-fi
+create_agent_pki
 
 cat <<EOF
 

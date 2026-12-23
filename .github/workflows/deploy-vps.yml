@@ -1,7 +1,8 @@
 name: Deploy to VPS
 
-# Deploys the integration branch to the test VPS over SSH and prints the result
-# (deployed commit, container health, recent API and web logs).
+# Updates a server that already runs Solvix over SSH and prints the result (deployed commit,
+# container health, recent API and web logs). It does not set up an empty server: run
+# scripts/install-server.sh there first (docs/DEPLOYMENT-VPS.md).
 #
 # Repository secrets (Settings -> Secrets and variables -> Actions):
 #   VPS_HOST     server address, e.g. 145.223.34.69
@@ -70,8 +71,15 @@ jobs:
             "$VPS_USER@$VPS_HOST" \
             "ACTION='$ACTION' BRANCH='$BRANCH' VPS_PATH='$VPS_PATH' bash -s" <<'REMOTE'
           set -euo pipefail
+          if [ ! -f "$VPS_PATH/.env.production" ]; then
+            echo "::error::Solvix is not installed in $VPS_PATH on this server. Run scripts/install-server.sh there first."
+            exit 1
+          fi
           cd "$VPS_PATH"
-          compose() { docker compose -f docker-compose.prod.yml -f docker-compose.test-ip.yml --env-file .env.production "$@"; }
+          # Same rule as scripts/deploy.sh: SOLVIX_PUBLIC_HOST is only set on a server in test mode.
+          files=(-f docker-compose.prod.yml)
+          if grep -qE '^SOLVIX_PUBLIC_HOST=.+' .env.production; then files+=(-f docker-compose.test-ip.yml); fi
+          compose() { docker compose "${files[@]}" --env-file .env.production "$@"; }
 
           if [ "$ACTION" = "deploy" ]; then
             git fetch origin "$BRANCH"
