@@ -45,6 +45,7 @@ public interface IBillingService
 internal sealed class BillingService(
     ISolvixDbContext db,
     ITenantContext tenantContext,
+    ITenantDirectory tenants,
     ICurrentUser currentUser,
     IDeviceUsageReader deviceUsage,
     IPaymentProvider paymentProvider,
@@ -238,8 +239,12 @@ internal sealed class BillingService(
             invoice.BillToName, invoice.BillToEmail, invoice.BillToAddress, invoice.BillToTaxId, invoice.TaxRateBasisPoints);
     }
 
-    public async Task<string> RenderInvoiceHtmlAsync(Guid id, CancellationToken cancellationToken) =>
-        InvoiceHtmlRenderer.Render(await GetInvoiceAsync(id, cancellationToken), options.Value.Seller);
+    public async Task<string> RenderInvoiceHtmlAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var details = await GetInvoiceAsync(id, cancellationToken);
+        var customer = await tenants.FindByIdAsync(tenantContext.RequireTenantId(), cancellationToken);
+        return InvoiceHtmlRenderer.Render(details, options.Value.Seller, customer);
+    }
 
     public async Task<CheckoutDto> CreateCheckoutAsync(Guid invoiceId, CancellationToken cancellationToken)
     {

@@ -205,6 +205,7 @@ services:
       Solvix__Billing__Seller__Address: ${SOLVIX_SELLER_ADDRESS:-}
       Solvix__Billing__Seller__TaxId: ${SOLVIX_SELLER_TAX_ID:-}
       Solvix__Billing__Seller__SupportEmail: ${SOLVIX_SELLER_SUPPORT_EMAIL:-}
+      Solvix__Billing__Seller__PaymentDetails: ${SOLVIX_SELLER_PAYMENT_DETAILS:-}
       # Ticket summaries: "none" = built-in digest (nothing leaves the server), or "anthropic".
       Solvix__Helpdesk__Ai__Provider: ${SOLVIX_AI_PROVIDER:-none}
       Solvix__Helpdesk__Ai__ApiKey: ${SOLVIX_AI_API_KEY:-}

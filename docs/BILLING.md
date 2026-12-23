@@ -21,6 +21,7 @@ rejects any `INSERT/UPDATE/DELETE` from a role other than the schema owner. To c
 owner** (the migrator role), e.g.
 
 ```sql
+SET ROLE solvix_migrator;  -- needed even as the postgres superuser
 UPDATE plans SET monthly_price_minor = 5900, annual_price_minor = 59000 WHERE code = 'starter';
 ```
 
@@ -79,11 +80,29 @@ frontend is trusted**: the only gate is the API.
 * `GET /billing/invoices/{id}/html` returns a printable invoice (Save as PDF). All values are HTML-encoded and the response
   carries `Content-Security-Policy: default-src 'none'`. There is no PDF library dependency.
 
+### Your company and bank details
+
+Invoices are paid by bank transfer unless Stripe is connected, so they should say where to send the money. Run
+`./scripts/set-invoice-details.sh` on the server: it asks for the details, saves and applies them. By hand, set these in
+`.env.production` and run `./scripts/deploy.sh`. Put values with spaces in single quotes; `|` starts a new line.
+
+```bash
+SOLVIX_SELLER_NAME='Example Ltd'
+SOLVIX_SELLER_ADDRESS='1 Example Street | 12345 Example City'
+SOLVIX_SELLER_TAX_ID=XX123456789
+SOLVIX_SELLER_SUPPORT_EMAIL=billing@example.com
+SOLVIX_SELLER_PAYMENT_DETAILS='Bank: Example Bank | Account holder: Example Ltd | IBAN: ... | BIC: ...'
+```
+
+The bank details appear on every invoice that is not void, with the invoice number and the
+workspace id as the payment reference (invoice numbers alone repeat between customers). *Bill to* is the company name until
+the customer saves billing details. Invoices are rendered when they are opened, so a change also shows on invoices issued earlier.
+
 ### Payment providers (`Solvix:Billing:Provider`)
 
 | Provider | Behaviour |
 |----------|-----------|
-| `manual` (default) | Invoice is issued; the customer pays by bank transfer quoting the number; an **operator** confirms it (`mark-paid`). |
+| `manual` (default) | Invoice is issued; the customer pays by bank transfer quoting the reference on it; an **operator** confirms it (`mark-paid`). |
 | `stripe` | Hosted Checkout (payment mode). Card data never touches Solvix. Webhooks activate the subscription. |
 
 Stripe setup: set `Provider=stripe`, `Stripe:SecretKey`, `Stripe:WebhookSecret`; create a webhook endpoint

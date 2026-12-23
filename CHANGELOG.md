@@ -13,6 +13,7 @@ releases begin.
 - Temporary passwords have to be replaced at the first sign-in.
 - `scripts/install-server.sh` installs Solvix on an empty Ubuntu or Debian server after a few questions, and
   `scripts/setup-production.sh` prepares a server for its own domain. See `docs/DEPLOYMENT-VPS.md`.
+- Bank details on invoices with a payment reference that names the customer. `scripts/set-invoice-details.sh` asks for them.
 
 ### Changed
 - **A company whose subscription has ended can only open Billing and its own account pages.** Before,
@@ -27,6 +28,8 @@ releases begin.
 - The *Deploy to VPS* workflow reported a failure on a server with a domain even when the update had worked, and
   gave no hint when Solvix was not installed on the server yet.
 - The deployment guide cloned the default branch, which is an older version.
+- *Pay* on an invoice showed an error when online payment is not connected; it now explains the bank transfer.
+- *Bill to* on an invoice was empty until the customer had entered billing details; it now shows the company name.
 
 ### Documentation
 - Added `docs/ARCHITECTURE-CONFORMANCE.md`: Phase 02 alignment gaps (RLS bypass

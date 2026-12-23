@@ -61,7 +61,7 @@ billing/helpdesk options).
 | `Solvix__Billing__PublicAppUrl` | `http://localhost:3000` | checkout redirects; **set to the real origin** |
 | `Solvix__Billing__OperatorApiKey` | empty (API disabled) | ≥ 32 chars |
 | `Solvix__Billing__Stripe__SecretKey` / `__WebhookSecret` | – | required when provider is `stripe` |
-| `Solvix__Billing__Seller__*` | – | issuer name/address/tax id/support e-mail on invoices |
+| `Solvix__Billing__Seller__*` | – | issuer name/address/tax id/support e-mail and bank details (`PaymentDetails`) on invoices; `\|` starts a new line |
 | `Solvix__Billing__Worker__Enabled` / `IntervalMinutes` | true / 60 | renewal & expiry job |
 | `Solvix__Helpdesk__Ai__Provider` / `ApiKey` / `Model` | `none` / – / `claude-haiku-5-5` | `anthropic` sends redacted ticket text externally |
 | `Solvix__Helpdesk__Attachments__MaxBytes` | 10 MiB | per file |

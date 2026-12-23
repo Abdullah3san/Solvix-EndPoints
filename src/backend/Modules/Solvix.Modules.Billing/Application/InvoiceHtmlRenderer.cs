@@ -4,6 +4,8 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using Solvix.Modules.Billing.Configuration;
+using Solvix.Modules.Billing.Domain;
+using Solvix.SharedKernel.Tenancy;
 
 /// <summary>
 /// Printable invoice (use the browser's "Save as PDF"). Every dynamic value is HTML-encoded; the endpoint that
@@ -11,11 +13,12 @@ using Solvix.Modules.Billing.Configuration;
 /// </summary>
 internal static class InvoiceHtmlRenderer
 {
-    public static string Render(InvoiceDetailsDto details, SellerOptions seller)
+    public static string Render(InvoiceDetailsDto details, SellerOptions seller, TenantDescriptor? customer)
     {
         var i = details.Invoice;
         var sb = new StringBuilder();
         static string E(string? value) => WebUtility.HtmlEncode(value ?? string.Empty);
+        static string Lines(string value) => string.Join("<br>", value.Split(['\n', '|'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(E));
         string Money(long minor) => FormatMoney(minor, i.Currency);
 
         sb.Append("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">");
@@ -32,7 +35,7 @@ internal static class InvoiceHtmlRenderer
         sb.Append("</p><table><tr><td><strong>From</strong><br>").Append(E(seller.Name));
         if (!string.IsNullOrWhiteSpace(seller.Address))
         {
-            sb.Append("<br>").Append(E(seller.Address).Replace("\n", "<br>", StringComparison.Ordinal));
+            sb.Append("<br>").Append(Lines(seller.Address));
         }
 
         if (!string.IsNullOrWhiteSpace(seller.TaxId))
@@ -40,7 +43,7 @@ internal static class InvoiceHtmlRenderer
             sb.Append("<br>Tax ID: ").Append(E(seller.TaxId));
         }
 
-        sb.Append("</td><td><strong>Bill to</strong><br>").Append(E(details.BillToName ?? "-"));
+        sb.Append("</td><td><strong>Bill to</strong><br>").Append(E(details.BillToName ?? customer?.Name ?? "-"));
         if (!string.IsNullOrWhiteSpace(details.BillToAddress))
         {
             sb.Append("<br>").Append(E(details.BillToAddress).Replace("\n", "<br>", StringComparison.Ordinal));
@@ -61,6 +64,13 @@ internal static class InvoiceHtmlRenderer
         sb.Append(CultureInfo.InvariantCulture, $"<tr class=\"tot\"><td colspan=\"3\" class=\"n\">Tax ({details.TaxRateBasisPoints / 100m:0.##}%)</td><td class=\"n\">{E(Money(i.TaxMinor))}</td></tr>");
         sb.Append(CultureInfo.InvariantCulture, $"<tr class=\"tot\"><td colspan=\"3\" class=\"n\">Total</td><td class=\"n\">{E(Money(i.TotalMinor))}</td></tr>");
         sb.Append("</tbody></table>");
+        if (!string.IsNullOrWhiteSpace(seller.PaymentDetails) && i.Status != InvoiceStatus.Void)
+        {
+            sb.Append("<p><strong>Bank transfer</strong><br>").Append(Lines(seller.PaymentDetails));
+            // Invoice numbers are per customer, so the number alone does not say on a bank statement who paid.
+            sb.Append("<br>Reference: <strong>").Append(E($"{i.Number} {customer?.Slug}".TrimEnd())).Append("</strong></p>");
+        }
+
         if (!string.IsNullOrWhiteSpace(seller.SupportEmail))
         {
             sb.Append("<p class=\"muted\">Questions: ").Append(E(seller.SupportEmail)).Append("</p>");

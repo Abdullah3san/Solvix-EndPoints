@@ -3,6 +3,7 @@
 import * as React from "react";
 import { AlertTriangle, ExternalLink, FileText } from "lucide-react";
 import { api, proxyUrl } from "@/lib/api/client";
+import { ApiError } from "@/lib/api/errors";
 import type {
   BillingHistoryItemDto,
   BillingInterval,
@@ -63,8 +64,16 @@ export function BillingView({ subscription: initialSub, usage: initialUsage, pla
     if (isSafeCheckoutUrl(url)) {
       window.location.assign(url);
     } else {
-      toast({ tone: "success", title: `Invoice ${invoiceNumber} issued`, description: "Pay it by bank transfer using the invoice number as reference. Your plan is activated when payment is confirmed." });
+      explainTransfer(`Invoice ${invoiceNumber} issued`);
     }
+  }
+
+  function explainTransfer(title: string) {
+    toast({
+      tone: "success",
+      title,
+      description: "Pay it by bank transfer. View shows the invoice with the details. Your plan is activated when the payment is confirmed.",
+    });
   }
 
   async function choose(plan: PlanDto) {
@@ -92,7 +101,11 @@ export function BillingView({ subscription: initialSub, usage: initialUsage, pla
       const checkout = await api.post<CheckoutDto>(`billing/invoices/${invoice.id}/checkout`);
       goToCheckout(checkout.checkoutUrl, invoice.number);
     } catch (e) {
-      toast({ tone: "error", title: "Could not start payment", description: messageFrom(e) });
+      if (e instanceof ApiError && e.code === "online_payment_unavailable") {
+        explainTransfer(`Invoice ${invoice.number}`);
+      } else {
+        toast({ tone: "error", title: "Could not start payment", description: messageFrom(e) });
+      }
     } finally {
       setBusy(null);
     }
@@ -236,7 +249,7 @@ export function BillingView({ subscription: initialSub, usage: initialUsage, pla
         <>
           {openInvoices.length > 0 ? (
             <Alert tone="info" title={`${openInvoices.length} unpaid invoice${openInvoices.length > 1 ? "s" : ""}`}>
-              Pay online below, or by bank transfer quoting the invoice number.
+              Use View to open an invoice and pay it by bank transfer. If online payment is available, Pay takes you there.
             </Alert>
           ) : null}
           <Card>

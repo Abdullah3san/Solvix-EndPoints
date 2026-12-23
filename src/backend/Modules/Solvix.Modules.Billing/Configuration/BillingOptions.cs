@@ -60,11 +60,18 @@ public sealed class SellerOptions
 {
     public string Name { get; set; } = "Solvix";
 
+    /// <summary>A line break or <c>|</c> starts a new line on the invoice (an .env file holds one line per value).</summary>
     public string? Address { get; set; }
 
     public string? TaxId { get; set; }
 
     public string? SupportEmail { get; set; }
+
+    /// <summary>
+    /// How to pay by bank transfer, for example <c>Bank: … | Account holder: … | IBAN: …</c>. Printed on every invoice
+    /// that is not void, with a payment reference. Lines are separated as in <see cref="Address"/>.
+    /// </summary>
+    public string? PaymentDetails { get; set; }
 }
 
 internal sealed class BillingOptionsValidator : IValidateOptions<BillingOptions>

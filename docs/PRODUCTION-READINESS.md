@@ -12,7 +12,7 @@ Legend: ✅ done and verified in this repository · 🟡 implemented, **must be 
 | Trial length when no end date is set | `Billing:TrialDays` | 14 days |
 | Grace period after a missed payment | `Billing:GracePeriodDays` | 7 days |
 | Payment provider and account | `Billing:Provider` | `manual` (invoices; you confirm payments in the owner console) |
-| Tax rate(s), seller legal entity/address/tax id | `Billing:DefaultTaxRateBasisPoints`, `Billing:Seller:*` | 0 %, "Solvix" |
+| Tax rate(s), seller legal entity/address/tax id, bank details | `Billing:DefaultTaxRateBasisPoints`, `Billing:Seller:*` | 0 %, "Solvix", no bank details |
 | Whether to enable the external AI provider (data processing) | `Helpdesk:Ai:Provider` | `none` |
 | Backup RPO (daily vs continuous WAL) and off-host destination | `OPERATIONS.md` | daily, local volume |
 | Data retention / deletion policy and privacy terms | — | none |
