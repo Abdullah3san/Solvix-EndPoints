@@ -269,7 +269,7 @@ printed.
 
 Deploying from GitHub instead: `.github/workflows/deploy-vps.yml` runs the same script over
 SSH on every push to the deployment branch (or on demand) once the repository secrets
-`VPS_HOST` and `VPS_SSH_KEY` are set; without them it does nothing.
+`VPS_HOST` and `VPS_SSH_KEY` are set; without them the run fails and nothing is deployed.
 
 Migrations only move forward automatically. To roll back a release that changed the
 schema, restore the backup taken before the upgrade (see below) and check out the

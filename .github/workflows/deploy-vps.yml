@@ -11,11 +11,11 @@ name: Deploy to VPS
 # Optional repository variable:
 #   VPS_PATH     checkout on the server, defaults to /opt/solvix
 #
-# Without VPS_SSH_KEY the job only reports that deployment is not configured.
+# Without VPS_HOST and VPS_SSH_KEY the job FAILS: a green run always means the server was updated.
 
 on:
   push:
-    branches: [claude/peaceful-noether-s165yt]
+    branches: [claude/festive-gates-8sxizd]
   workflow_dispatch:
     inputs:
       action:
@@ -37,7 +37,7 @@ jobs:
     timeout-minutes: 45
     env:
       ACTION: ${{ github.event.inputs.action || 'deploy' }}
-      BRANCH: claude/peaceful-noether-s165yt
+      BRANCH: claude/festive-gates-8sxizd
       VPS_HOST: ${{ secrets.VPS_HOST }}
       VPS_USER: ${{ secrets.VPS_USER || 'root' }}
       VPS_PATH: ${{ vars.VPS_PATH || '/opt/solvix' }}
@@ -47,8 +47,8 @@ jobs:
         id: config
         run: |
           if [ "$HAS_KEY" != "true" ] || [ -z "$VPS_HOST" ]; then
-            echo "VPS_HOST / VPS_SSH_KEY secrets are not set: skipping deployment."
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::error::Nothing was deployed: the VPS_HOST / VPS_SSH_KEY repository secrets are not set."
+            exit 1
           else
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           fi

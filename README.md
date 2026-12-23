@@ -31,7 +31,10 @@ Multi-tenant SaaS platform for endpoint management.
 * **Phase 07** – enterprise software management: software inventory, a validated package repository,
   approved and scheduled MSI/EXE deployments executed as signed commands, version detection, deployment
   groups, reports and restriction policies. See [`docs/PHASE-07-SUMMARY.md`](docs/PHASE-07-SUMMARY.md).
-
+* **Phase 08** – mobile device management for Android and iOS. See
+  [`docs/PHASE-08-MOBILE-DEVICE-MANAGEMENT.md`](docs/PHASE-08-MOBILE-DEVICE-MANAGEMENT.md).
+* **Phase 10** – endpoint security management. See [`docs/PHASE-10-SECURITY.md`](docs/PHASE-10-SECURITY.md).
+* **Phase 11** – AI IT assistant. See [`docs/PHASE-11-SUMMARY.md`](docs/PHASE-11-SUMMARY.md).
 * **Phase 12** – helpdesk (tickets incl. e-mail intake, SLA, escalation, technicians, attachments, AI summaries),
   reporting (eight reports + CSV), SaaS commercialization (plans with device limits enforced on the server, subscriptions,
   invoices, payments) and production readiness (security review, monitoring, backup/restore with a tested recovery drill,
