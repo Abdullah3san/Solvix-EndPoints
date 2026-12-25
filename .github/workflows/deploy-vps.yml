@@ -5,7 +5,7 @@ name: Deploy to VPS
 # scripts/install-server.sh there first (docs/DEPLOYMENT-VPS.md).
 #
 # Repository secrets (Settings -> Secrets and variables -> Actions):
-#   VPS_HOST     server address, e.g. 145.223.34.69
+#   VPS_HOST     server address, e.g. 203.0.113.10
 #   VPS_SSH_KEY  private key (OpenSSH format) whose public key is in the server's
 #                ~/.ssh/authorized_keys for VPS_USER
 #   VPS_USER     optional, defaults to root

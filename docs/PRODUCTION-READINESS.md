@@ -7,7 +7,7 @@ Legend: ✅ done and verified in this repository · 🟡 implemented, **must be 
 
 | Item | Where | Default shipped |
 |------|-------|-----------------|
-| **Plan prices** (device limits are as specified) | `BillingSecurity` migration / `docs/BILLING.md` | **Placeholders**: $49 / $129 / $299 per month, annual = 10× |
+| **Plan prices** (device limits are as specified) | `BillingSecurity` migration / `docs/BILLING.md` | $49 / $129 / $299 per month, annual = 10× (confirmed for launch on 2026-12-25) |
 | Owner account of the console (creates companies, sets subscriptions) | `Platform:OwnerEmail` / `OwnerPassword`, `OWNER-CONSOLE.md` | none: no company can be added |
 | Trial length when no end date is set | `Billing:TrialDays` | 14 days |
 | Grace period after a missed payment | `Billing:GracePeriodDays` | 7 days |

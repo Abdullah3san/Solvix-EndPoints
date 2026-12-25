@@ -13,8 +13,8 @@ Module: `Solvix.Modules.Billing`. Code map: `Domain/` (plan, subscription, invoi
 | `professional` | Professional | 200 | **$299.00** | **$2,990.00** |
 | `enterprise` | Enterprise | custom (set per customer) | negotiated | negotiated |
 
-> **⚠ The device limits are the agreed plan design. The prices are PLACEHOLDERS I chose so the system is usable; they
-> were not part of the requirements. Confirm or change them before launch.** Annual = 10 × monthly (two months free).
+> The device limits are the agreed plan design. The prices were confirmed for launch on 2026-12-25 (USD).
+> Annual = 10 × monthly (two months free).
 
 Plans are platform data (table `plans`), not tenant data. They are read-only for the application: a database trigger
 rejects any `INSERT/UPDATE/DELETE` from a role other than the schema owner. To change prices, run SQL **as the schema
