@@ -30,6 +30,9 @@ releases begin.
 - The deployment guide cloned the default branch, which is an older version.
 - *Pay* on an invoice showed an error when online payment is not connected; it now explains the bank transfer.
 - *Bill to* on an invoice was empty until the customer had entered billing details; it now shows the company name.
+- `scripts/backup-db.sh` failed with "could not open output file" after the `backups` folder had been moved or deleted
+  while the database was running. It now also reads the whole dump back, and only root can read the dumps.
+- `scripts/deploy.sh` stops before changing anything when key files in `secrets` are missing.
 
 ### Documentation
 - Added `docs/ARCHITECTURE-CONFORMANCE.md`: Phase 02 alignment gaps (RLS bypass

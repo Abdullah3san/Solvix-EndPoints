@@ -162,7 +162,7 @@ Solvix is running.
   Customers       $address/login
 
 Do this today:
-  1. Copy these off the server to a safe place (without them a backup cannot be used and every
+  1. Copy (do not move) these to a safe place off the server (without them a backup cannot be used and every
      device must be enrolled again):
        $TARGET/.env.production
        $TARGET/secrets/device-ca.pfx

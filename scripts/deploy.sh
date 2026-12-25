@@ -25,6 +25,28 @@ else
 fi
 compose() { docker compose "${files[@]}" --env-file "$ENV_FILE" "$@"; }
 
+# Without these files the API cannot start again, neither now nor after a server restart.
+secrets_dir="$(grep -E '^SOLVIX_SECRETS_DIR=' "$ENV_FILE" | tail -n1 | cut -d= -f2- || true)"
+secrets_dir="${secrets_dir:-./secrets}"
+missing=()
+if [[ ! -d $secrets_dir || -x $secrets_dir ]]; then   # a user who may not look inside cannot check
+  for file in device-ca.pfx command-signing.pem agent-tls.crt agent-tls.key; do
+    [[ -s $secrets_dir/$file ]] || missing+=("$file")
+  done
+fi
+if (( ${#missing[@]} )); then
+  echo "Nothing was changed: key files are missing in $secrets_dir: ${missing[*]}" >&2
+  echo "Do not restart the server before they are back." >&2
+  if [[ " ${missing[*]} " == *" device-ca.pfx "* || " ${missing[*]} " == *" command-signing.pem "* ]]; then
+    echo "Copy device-ca.pfx and command-signing.pem back from your own copy. Do not create new ones:" >&2
+    echo "connected devices only trust the original keys." >&2
+  fi
+  if [[ -z $public_host && " ${missing[*]} " == *" agent-tls."* ]]; then
+    echo "agent-tls.crt and agent-tls.key can be made again with ./scripts/sync-agent-tls.sh" >&2
+  fi
+  exit 1
+fi
+
 branch="$(git rev-parse --abbrev-ref HEAD)"
 before="$(git rev-parse --short HEAD)"
 echo "==> Updating $branch ($mode)"

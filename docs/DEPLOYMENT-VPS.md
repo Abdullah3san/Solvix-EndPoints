@@ -308,8 +308,8 @@ previous version.
 ## 5. Backups
 
 `scripts/backup-db.sh` writes a compressed `pg_dump` (schema, data, row-level security
-policies, audit triggers) to `./backups`, verifies it can be read, and keeps 14 days of
-dumps. Schedule it and copy the dumps off the server:
+policies, audit triggers) to `./backups`, verifies that all of it can be read, and keeps 14 days of
+dumps. Schedule it and copy the dumps off the server (copy, do not move: `secrets` must stay where it is):
 
 ```bash
 crontab -e
@@ -330,7 +330,7 @@ Restore into a fresh stack:
 ```bash
 dc up -d postgres
 dc exec -T postgres sh -c 'dropdb -U postgres solvix && createdb -U postgres -O solvix_migrator solvix'
-dc exec -T postgres pg_restore -U postgres -d solvix --no-owner --role=solvix_migrator /backups/solvix-<timestamp>.dump
+dc exec -T postgres pg_restore -U postgres -d solvix --no-owner --role=solvix_migrator < backups/solvix-<timestamp>.dump
 dc up -d
 ```
 
